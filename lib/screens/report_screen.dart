@@ -17,6 +17,7 @@ class ReportScreen extends StatefulWidget {
 class _ReportScreenState extends State<ReportScreen> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   List<_Row> _rows = [];
+  List<MonthlyGridRow> _grid = [];
   bool _loading = true;
   String? _error;
 
@@ -39,6 +40,7 @@ class _ReportScreenState extends State<ReportScreen> {
     });
     try {
       final workers = await Db.getWorkers();
+      final grid = await Db.getMonthlyGrid(_month.year, _month.month);
       final start = DateTime(_month.year, _month.month, 1);
       final end = DateTime(_month.year, _month.month + 1, 1)
           .subtract(const Duration(days: 1));
@@ -71,6 +73,7 @@ class _ReportScreenState extends State<ReportScreen> {
       if (mounted) {
         setState(() {
           _rows = rows;
+          _grid = grid;
           _loading = false;
         });
       }
@@ -173,6 +176,67 @@ class _ReportScreenState extends State<ReportScreen> {
                                   _sum('Advances', inr(totalAdv)),
                                   _sum('Payments made', inr(totalPaid)),
                                 ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text('Daily Hours',
+                              style: TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 4),
+                          Card(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: DataTable(
+                                columnSpacing: 12,
+                                columns: [
+                                  const DataColumn(label: Text('Worker')),
+                                  ...List.generate(
+                                    DateTime(_month.year, _month.month + 1, 0)
+                                        .day,
+                                    (i) => DataColumn(
+                                        label: Text('${i + 1}'),
+                                        numeric: true),
+                                  ),
+                                  const DataColumn(
+                                      label: Text('Total'),
+                                      numeric: true),
+                                  const DataColumn(
+                                      label: Text('OT'), numeric: true),
+                                  const DataColumn(
+                                      label: Text('Gross'), numeric: true),
+                                  const DataColumn(
+                                      label: Text('Adv'), numeric: true),
+                                  const DataColumn(
+                                      label: Text('Balance'), numeric: true),
+                                ],
+                                rows: _grid
+                                    .map((g) => DataRow(cells: [
+                                          DataCell(Text(g.worker.name)),
+                                          ...List.generate(
+                                            DateTime(_month.year,
+                                                    _month.month + 1, 0)
+                                                .day,
+                                            (i) {
+                                              final h =
+                                                  g.dayHours[i + 1];
+                                              return DataCell(Text(h == null
+                                                  ? ''
+                                                  : h.toStringAsFixed(1)));
+                                            },
+                                          ),
+                                          DataCell(Text(g.totalHours
+                                              .toStringAsFixed(1))),
+                                          DataCell(Text(g.overtimeHours
+                                              .toStringAsFixed(1))),
+                                          DataCell(
+                                              Text(inr(g.grossPay))),
+                                          DataCell(
+                                              Text(inr(g.advances))),
+                                          DataCell(
+                                              Text(inr(g.balance))),
+                                        ]))
+                                    .toList(),
                               ),
                             ),
                           ),

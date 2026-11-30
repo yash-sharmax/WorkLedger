@@ -74,10 +74,10 @@ class _AuthScreenState extends State<AuthScreen> {
           }
           return;
         }
-        await Db.ensureProfile(displayName: name);
+        await Db.linkWorkerAccount(displayName: name);
       } else {
         await auth.signInWithPassword(email: email, password: pass);
-        await Db.ensureProfile();
+        await Db.linkWorkerAccount();
       }
     } on AuthException catch (e) {
       setState(() => _error = e.message);

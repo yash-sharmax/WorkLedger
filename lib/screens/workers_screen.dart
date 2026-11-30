@@ -60,83 +60,160 @@ class _WorkersScreenState extends State<WorkersScreen> {
     if (!mounted) return;
     final formKey = GlobalKey<FormState>();
     final nameC = TextEditingController(text: worker?.name ?? '');
+    final emailC = TextEditingController(text: worker?.email ?? '');
+    final mobileC = TextEditingController(text: worker?.mobile ?? '');
+    DateTime joiningDate = worker?.joiningDate ?? DateTime.now();
     final rateC = TextEditingController(
         text: worker != null ? worker.dailyRate.toStringAsFixed(0) : '');
     final hoursC = TextEditingController(
         text: '${worker?.shiftHours ?? settings.defaultShiftHours}');
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(worker == null ? 'New Worker' : 'Edit Worker'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: nameC,
-                decoration: const InputDecoration(labelText: 'Name'),
-                textCapitalization: TextCapitalization.words,
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Name is required' : null,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          title: Text(worker == null ? 'New Worker' : 'Edit Worker'),
+          content: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameC,
+                    decoration: const InputDecoration(labelText: 'Name'),
+                    textCapitalization: TextCapitalization.words,
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Name is required'
+                        : null,
+                  ),
+                  TextFormField(
+                    controller: emailC,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(labelText: 'Email'),
+                    validator: (v) {
+                      final e = (v ?? '').trim();
+                      if (e.isEmpty || !e.contains('@')) {
+                        return 'Enter a valid email address';
+                      }
+                      return null;
+                    },
+                  ),
+                  TextFormField(
+                    controller: mobileC,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                        labelText: 'Mobile number (optional)'),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                            'Joining date: ${fmtDate(joiningDate)}'),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: joiningDate,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime.now(),
+                          );
+                          if (picked != null) {
+                            setDialog(() => joiningDate = picked);
+                          }
+                        },
+                        child: const Text('Change'),
+                      ),
+                    ],
+                  ),
+                  if (worker == null)
+                    const Text(
+                      "The worker's login password will be the joining date (e.g. 01012026). The login account is created as soon as you save.",
+                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                    ),
+                  TextFormField(
+                    controller: rateC,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                        labelText: 'Daily rate (₹ / shift)'),
+                    validator: (v) {
+                      final r = double.tryParse((v ?? '').trim());
+                      if (r == null || r <= 0) {
+                        return 'Enter a daily rate above 0';
+                      }
+                      return null;
+                    },
+                  ),
+                  TextFormField(
+                    controller: hoursC,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                        labelText: 'Hours per shift'),
+                    validator: (v) {
+                      final h = int.tryParse((v ?? '').trim());
+                      if (h == null || h < 1 || h > 24) {
+                        return 'Enter hours from 1 to 24';
+                      }
+                      return null;
+                    },
+                  ),
+                ],
               ),
-              TextFormField(
-                controller: rateC,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                    labelText: 'Daily rate (₹ / shift)'),
-                validator: (v) {
-                  final r = double.tryParse((v ?? '').trim());
-                  if (r == null || r <= 0) {
-                    return 'Enter a daily rate above 0';
-                  }
-                  return null;
-                },
-              ),
-              TextFormField(
-                controller: hoursC,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                    labelText: 'Hours per shift'),
-                validator: (v) {
-                  final h = int.tryParse((v ?? '').trim());
-                  if (h == null || h < 1 || h > 24) {
-                    return 'Enter hours from 1 to 24';
-                  }
-                  return null;
-                },
-              ),
-            ],
+            ),
           ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () {
+                  if (formKey.currentState?.validate() == true) {
+                    Navigator.pop(ctx, true);
+                  }
+                },
+                child: const Text('Save')),
+          ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () {
-                if (formKey.currentState?.validate() == true) {
-                  Navigator.pop(ctx, true);
-                }
-              },
-              child: const Text('Save')),
-        ],
       ),
     );
     if (ok != true) return;
     final name = nameC.text.trim();
+    final email = emailC.text.trim();
+    final mobile = mobileC.text.trim();
     final rate = double.parse(rateC.text.trim());
     final hours = int.parse(hoursC.text.trim());
     setState(() => _busy = true);
     try {
       if (worker == null) {
-        await Db.addWorker(name, rate, hours);
+        final result = await Db.createWorker(
+          name: name,
+          email: email,
+          mobile: mobile.isEmpty ? null : mobile,
+          joiningDate: joiningDate,
+          dailyRate: rate,
+          shiftHours: hours,
+        );
+        if (mounted) {
+          showMessage(
+            context,
+            result.authCreated
+                ? 'Worker added. Login account created — the password is the joining date (${ddmmyyyy(joiningDate)}).'
+                : 'Worker added, but ${result.authError ?? 'the login account could not be created.'}',
+            isError: !result.authCreated,
+          );
+        }
       } else {
-        await Db.updateWorker(worker, name, rate, hours);
-      }
-      if (mounted) {
-        showMessage(context,
-            worker == null ? 'Worker added' : 'Worker updated');
+        await Db.updateWorker(
+          worker,
+          name,
+          rate,
+          hours,
+          email: email,
+          mobile: mobile.isEmpty ? null : mobile,
+          joiningDate: joiningDate,
+        );
+        if (mounted) showMessage(context, 'Worker updated');
       }
       await _load();
     } catch (e) {
@@ -215,7 +292,10 @@ class _WorkersScreenState extends State<WorkersScreen> {
                                 subtitle: Text(
                                     '${inr(w.dailyRate)} / ${w.shiftHours} hours'
                                     '  •  ₹${w.hourlyRate.toStringAsFixed(0)}/hour'
-                                    '${w.isActive ? '' : '  •  Inactive'}'),
+                                    '${w.isActive ? '' : '  •  Inactive'}'
+                                    '${w.email != null ? '\n${w.email}' : ''}'
+                                    '${w.mobile != null && w.mobile!.isNotEmpty ? '  •  ${w.mobile}' : ''}'
+                                    '${w.joiningDate != null ? '\nJoined ${fmtDate(w.joiningDate!)}' : ''}'),
                                 trailing: PopupMenuButton<String>(
                                   enabled: !_busy,
                                   onSelected: (v) async {

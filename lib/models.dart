@@ -7,6 +7,9 @@ class Worker {
   final double dailyRate;
   final int shiftHours;
   final bool isActive;
+  final String? email;
+  final String? mobile;
+  final DateTime? joiningDate;
 
   Worker({
     required this.id,
@@ -15,6 +18,9 @@ class Worker {
     required this.dailyRate,
     required this.shiftHours,
     required this.isActive,
+    this.email,
+    this.mobile,
+    this.joiningDate,
   });
 
   factory Worker.fromMap(Map<String, dynamic> m) => Worker(
@@ -24,6 +30,11 @@ class Worker {
         dailyRate: (m['daily_rate'] as num).toDouble(),
         shiftHours: (m['shift_hours'] as num?)?.toInt() ?? 8,
         isActive: (m['is_active'] as bool?) ?? true,
+        email: m['email'] as String?,
+        mobile: m['mobile'] as String?,
+        joiningDate: m['joining_date'] == null
+            ? null
+            : DateTime.parse(m['joining_date'] as String),
       );
 
   /// Hourly rate = daily rate / shift hours.
@@ -149,6 +160,55 @@ String inr(double v) => '\u20B9${v.toStringAsFixed(0)}';
 
 String fmtDate(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+/// Joining date as DDMMYYYY (e.g. 01012026) — the worker's first password.
+String ddmmyyyy(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}'
+    '${d.month.toString().padLeft(2, '0')}${d.year}';
+
+/// Monthly stats for one worker: present/absent days, overtime, pay.
+class WorkerStats {
+  final Worker worker;
+  final int presentDays;
+  final int absentDays;
+  final double overtimeHours;
+  final double grossPay;
+  final double advances;
+  final double balance;
+  final DateTime? lastClearDate;
+
+  WorkerStats({
+    required this.worker,
+    required this.presentDays,
+    required this.absentDays,
+    required this.overtimeHours,
+    required this.grossPay,
+    required this.advances,
+    required this.balance,
+    required this.lastClearDate,
+  });
+}
+
+/// One row of the manager's Excel-style daily-hours grid.
+class MonthlyGridRow {
+  final Worker worker;
+  final Map<int, double> dayHours; // day of month -> hours worked
+  final double totalHours;
+  final double overtimeHours;
+  final double grossPay;
+  final double advances;
+  final double balance;
+
+  MonthlyGridRow({
+    required this.worker,
+    required this.dayHours,
+    required this.totalHours,
+    required this.overtimeHours,
+    required this.grossPay,
+    required this.advances,
+    required this.balance,
+  });
+}
 
 String fmtDateTime(DateTime d) =>
     '${fmtDate(d)} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';

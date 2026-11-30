@@ -1,7 +1,9 @@
 // Work Ledger — daily-wage attendance + salary app (Flutter + Supabase).
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'data_service.dart';
 import 'supabase_config.dart';
+import 'widgets.dart';
 import 'screens/auth_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/hajiri_screen.dart';
@@ -9,6 +11,7 @@ import 'screens/workers_screen.dart';
 import 'screens/payments_screen.dart';
 import 'screens/report_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/worker_home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -68,9 +71,67 @@ class AuthGate extends StatelessWidget {
         final session = snapshot.data?.session ??
             Supabase.instance.client.auth.currentSession;
         if (session == null) return const AuthScreen();
-        return const HomeShell();
+        return const RoleGate();
       },
     );
+  }
+}
+
+/// After sign-in: link the account to its role, then show the right home.
+/// Managers get the 5-tab shell; workers get their own profile screen.
+class RoleGate extends StatefulWidget {
+  const RoleGate({super.key});
+  @override
+  State<RoleGate> createState() => _RoleGateState();
+}
+
+class _RoleGateState extends State<RoleGate> {
+  String? _role;
+  String? _error;
+  bool _done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve();
+  }
+
+  Future<void> _resolve() async {
+    setState(() {
+      _error = null;
+      _done = false;
+    });
+    try {
+      final role = await Db.linkWorkerAccount();
+      if (mounted) {
+        setState(() {
+          _role = role;
+          _done = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error =
+              'Could not load your account. Please check your connection and try again.';
+          _done = true;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_done) {
+      return const Scaffold(
+          body: Center(child: CircularProgressIndicator()));
+    }
+    if (_error != null) {
+      return Scaffold(
+          body: ErrorView(message: _error!, onRetry: _resolve));
+    }
+    if (_role == 'worker') return const WorkerHomeScreen();
+    return const HomeShell();
   }
 }
 

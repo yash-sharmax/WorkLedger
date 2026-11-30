@@ -1,8 +1,26 @@
 // All Supabase access for Work Ledger. Every query runs as the signed-in
 // user, so RLS (owner_id = auth.uid()) applies automatically. We still pass
-// owner_id explicitly on inserts.
+// owner_id explicitly on inserts. Workers read their own rows through the
+// extra RLS policies (matched by login email / profiles.worker_id).
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'models.dart';
+import 'supabase_config.dart';
+
+/// Result of creating a worker: the worker row is always saved; the login
+/// account may fail separately (e.g. email rate limit) — see [authError].
+class WorkerCreateResult {
+  final Worker worker;
+  final bool authCreated;
+  final String? authError;
+  WorkerCreateResult({
+    required this.worker,
+    required this.authCreated,
+    this.authError,
+  });
+}
 
 class Db {
   static SupabaseClient get _c => Supabase.instance.client;
@@ -54,9 +72,32 @@ class Db {
     });
   }
 
-  static Future<void> ensureProfile({String? displayName}) async {
+  // ---------- Roles ----------
+  /// After any sign-in / sign-up: link the signed-in user to their worker
+  /// row (matched by login email) or mark them as a manager. Creates or
+  /// updates the profiles row with the role. Returns the role.
+  static Future<String> linkWorkerAccount({String? displayName}) async {
     final user = _c.auth.currentUser;
-    if (user == null) return;
+    if (user == null) return 'manager';
+    final email = (user.email ?? '').trim().toLowerCase();
+    String role = 'manager';
+    String? workerId;
+    if (email.isNotEmpty) {
+      try {
+        final row = await _c
+            .from('workers')
+            .select('id')
+            .eq('email', email)
+            .maybeSingle();
+        if (row != null) {
+          role = 'worker';
+          workerId = (row as Map)['id'] as String;
+        }
+      } catch (_) {
+        // Lookup failed (e.g. migration not run yet) — fall through as a
+        // manager; the manager shell is the safe default.
+      }
+    }
     final metaName = user.userMetadata?['display_name'];
     final name = (displayName?.trim().isNotEmpty == true)
         ? displayName!.trim()
@@ -65,9 +106,49 @@ class Db {
             : user.email?.split('@').first ?? '';
     await _c.from('profiles').upsert({
       'id': user.id,
-      'email': user.email ?? '',
+      'email': email,
       'display_name': name,
+      'role': role,
+      'worker_id': workerId,
     });
+    return role;
+  }
+
+  /// The signed-in user's role from their profiles row.
+  static Future<String> getMyRole() async {
+    try {
+      final row = await _c
+          .from('profiles')
+          .select('role')
+          .eq('id', uid)
+          .maybeSingle();
+      final role = (row as Map?)?['role'] as String?;
+      if (role == 'worker') return 'worker';
+      if (role == 'manager') return 'manager';
+    } catch (_) {}
+    return 'manager';
+  }
+
+  /// Change the signed-in user's own password.
+  static Future<void> changePassword(String newPassword) async {
+    if (newPassword.length < 6) {
+      throw ArgumentError('The new password must be at least 6 characters.');
+    }
+    await _c.auth.updateUser(UserAttributes(password: newPassword));
+  }
+
+  /// The signed-in worker's own worker row (matched by login email).
+  static Future<Worker?> getMyWorkerRow() async {
+    final user = _c.auth.currentUser;
+    final email = (user?.email ?? '').trim().toLowerCase();
+    if (email.isEmpty) return null;
+    final row = await _c
+        .from('workers')
+        .select()
+        .eq('email', email)
+        .maybeSingle();
+    if (row == null) return null;
+    return Worker.fromMap(row);
   }
 
   // ---------- Workers ----------
@@ -92,20 +173,120 @@ class Db {
     });
   }
 
+  /// Create a worker AND their login account immediately.
+  /// The worker row is saved first and is kept even if the account
+  /// creation fails (the result says why). The login password is the
+  /// joining date in DDMMYYYY form. The account is created with a plain
+  /// HTTP call to GoTrue, so the manager's own session is never touched.
+  /// The password is never logged or stored anywhere.
+  static Future<WorkerCreateResult> createWorker({
+    required String name,
+    required String email,
+    String? mobile,
+    required DateTime joiningDate,
+    required double dailyRate,
+    required int shiftHours,
+  }) async {
+    _checkWorker(name, dailyRate, shiftHours);
+    final cleanEmail = email.trim().toLowerCase();
+    if (cleanEmail.isEmpty || !cleanEmail.contains('@')) {
+      throw ArgumentError('Enter a valid email address.');
+    }
+    final existing = await _c
+        .from('workers')
+        .select('id')
+        .eq('owner_id', uid)
+        .eq('email', cleanEmail)
+        .maybeSingle();
+    if (existing != null) {
+      throw ArgumentError('A worker with this email already exists.');
+    }
+    final inserted = await _c.from('workers').insert({
+      'owner_id': uid,
+      'name': name.trim(),
+      'daily_rate': dailyRate,
+      'shift_hours': shiftHours,
+      'is_active': true,
+      'email': cleanEmail,
+      'mobile': (mobile ?? '').trim().isEmpty ? null : mobile!.trim(),
+      'joining_date': dateKey(joiningDate),
+    }).select().single();
+    final worker = Worker.fromMap(inserted);
+
+    String? authError;
+    try {
+      final res = await http.post(
+        Uri.parse('${SupabaseConfig.url}/auth/v1/signup'),
+        headers: {
+          'apikey': SupabaseConfig.anonKey,
+          'Authorization': 'Bearer ${SupabaseConfig.anonKey}',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'email': cleanEmail,
+          'password': ddmmyyyy(joiningDate),
+          'data': {'display_name': name.trim(), 'role': 'worker'},
+        }),
+      );
+      if (res.statusCode == 200 || res.statusCode == 201) {
+        // Account created. Any session in the response is ignored on
+        // purpose — the manager stays signed in as the manager.
+      } else if (res.statusCode == 429) {
+        authError =
+            'Email limit reached. The login account was not created yet — the worker can sign up later with this email and the joining date as the password.';
+      } else {
+        String msg = '';
+        try {
+          final body = jsonDecode(res.body) as Map<String, dynamic>;
+          msg = ((body['msg'] ?? body['message'] ?? '') as String?) ?? '';
+        } catch (_) {}
+        if (msg.toLowerCase().contains('already registered') ||
+            msg.toLowerCase().contains('already exists')) {
+          authError = 'An account with this email already exists.';
+        } else if (msg.isNotEmpty) {
+          authError = msg;
+        } else {
+          authError =
+              'The login account could not be created. The worker can sign up later with this email and the joining date as the password.';
+        }
+      }
+    } catch (_) {
+      authError =
+          'The login account could not be created. Please check your connection and try again — the worker can also sign up later with this email and the joining date as the password.';
+    }
+    return WorkerCreateResult(
+      worker: worker,
+      authCreated: authError == null,
+      authError: authError,
+    );
+  }
+
   static Future<void> updateWorker(
-      Worker w, String name, double dailyRate, int shiftHours) async {
+    Worker w,
+    String name,
+    double dailyRate,
+    int shiftHours, {
+    String? email,
+    String? mobile,
+    DateTime? joiningDate,
+  }) async {
     _checkWorker(name, dailyRate, shiftHours);
     await _c.from('workers').update({
       'name': name.trim(),
       'daily_rate': dailyRate,
       'shift_hours': shiftHours,
+      'email': (email ?? '').trim().isEmpty
+          ? null
+          : email!.trim().toLowerCase(),
+      'mobile':
+          (mobile ?? '').trim().isEmpty ? null : mobile!.trim(),
+      'joining_date':
+          joiningDate == null ? null : dateKey(joiningDate),
     }).eq('id', w.id);
   }
 
   static Future<void> setWorkerActive(Worker w, bool active) async {
-    await _c
-        .from('workers')
-        .update({'is_active': active}).eq('id', w.id);
+    await _c.from('workers').update({'is_active': active}).eq('id', w.id);
   }
 
   static Future<void> deleteWorker(Worker w) async {
@@ -129,13 +310,12 @@ class Db {
   }
 
   static Future<List<AttendanceRow>> getAttendanceForWorker(
-      String workerId) async {
-    final res = await _c
-        .from('attendance')
-        .select()
-        .eq('owner_id', uid)
-        .eq('worker_id', workerId)
-        .order('work_date');
+    String workerId, {
+    bool asWorker = false,
+  }) async {
+    var q = _c.from('attendance').select().eq('worker_id', workerId);
+    if (!asWorker) q = q.eq('owner_id', uid);
+    final res = await q.order('work_date');
     return (res as List)
         .map((e) => AttendanceRow.fromMap(e as Map<String, dynamic>))
         .toList();
@@ -143,8 +323,11 @@ class Db {
 
   /// Save (upsert) one day's hours for a worker. 0 hours removes the row.
   static Future<void> saveAttendance(
-      String workerId, DateTime date, double hours,
-      {String? note}) async {
+    String workerId,
+    DateTime date,
+    double hours, {
+    String? note,
+  }) async {
     _checkHours(hours);
     if (hours <= 0) {
       await _c
@@ -168,13 +351,13 @@ class Db {
   }
 
   // ---------- Advances ----------
-  static Future<List<Advance>> getAdvancesForWorker(String workerId) async {
-    final res = await _c
-        .from('advances')
-        .select()
-        .eq('owner_id', uid)
-        .eq('worker_id', workerId)
-        .order('advance_date', ascending: false);
+  static Future<List<Advance>> getAdvancesForWorker(
+    String workerId, {
+    bool asWorker = false,
+  }) async {
+    var q = _c.from('advances').select().eq('worker_id', workerId);
+    if (!asWorker) q = q.eq('owner_id', uid);
+    final res = await q.order('advance_date', ascending: false);
     return (res as List)
         .map((e) => Advance.fromMap(e as Map<String, dynamic>))
         .toList();
@@ -197,13 +380,13 @@ class Db {
   }
 
   // ---------- Payments (Clear & Reset) ----------
-  static Future<List<Payment>> getPaymentsForWorker(String workerId) async {
-    final res = await _c
-        .from('payments')
-        .select()
-        .eq('owner_id', uid)
-        .eq('worker_id', workerId)
-        .order('paid_at', ascending: false);
+  static Future<List<Payment>> getPaymentsForWorker(
+    String workerId, {
+    bool asWorker = false,
+  }) async {
+    var q = _c.from('payments').select().eq('worker_id', workerId);
+    if (!asWorker) q = q.eq('owner_id', uid);
+    final res = await q.order('paid_at', ascending: false);
     return (res as List)
         .map((e) => Payment.fromMap(e as Map<String, dynamic>))
         .toList();
@@ -226,10 +409,13 @@ class Db {
   }
 
   // ---------- Balance (Clear & Reset rule) ----------
-  static Future<WorkerBalance> getBalance(Worker w) async {
-    final att = await getAttendanceForWorker(w.id);
-    final adv = await getAdvancesForWorker(w.id);
-    final pay = await getPaymentsForWorker(w.id);
+  static Future<WorkerBalance> getBalance(
+    Worker w, {
+    bool asWorker = false,
+  }) async {
+    final att = await getAttendanceForWorker(w.id, asWorker: asWorker);
+    final adv = await getAdvancesForWorker(w.id, asWorker: asWorker);
+    final pay = await getPaymentsForWorker(w.id, asWorker: asWorker);
 
     DateTime? lastClear;
     for (final p in pay) {
@@ -273,5 +459,108 @@ class Db {
       out.add(await getBalance(w));
     }
     return out;
+  }
+
+  // ---------- Worker stats (for the worker's own profile) ----------
+  /// Monthly stats: present = days with hours > 0; absent = days elapsed
+  /// in the month (up to today for the current month, counted from the
+  /// joining date when the worker joined mid-month) minus present.
+  static Future<WorkerStats> getWorkerStats(
+      Worker w, int year, int month) async {
+    final att = await getAttendanceForWorker(w.id, asWorker: true);
+    final adv = await getAdvancesForWorker(w.id, asWorker: true);
+    final start = DateTime(year, month, 1);
+    final daysInMonth = DateTime(year, month + 1, 0).day;
+    final end = DateTime(year, month, daysInMonth);
+    final now = DateTime.now();
+
+    DateTime elapsedStart = start;
+    if (w.joiningDate != null &&
+        w.joiningDate!.isAfter(start) &&
+        !w.joiningDate!.isAfter(end)) {
+      final j = w.joiningDate!;
+      elapsedStart = DateTime(j.year, j.month, j.day);
+    }
+    DateTime elapsedEnd;
+    if (year == now.year && month == now.month) {
+      elapsedEnd = DateTime(now.year, now.month, now.day);
+    } else if (end.isAfter(now)) {
+      elapsedEnd = DateTime(now.year, now.month, now.day);
+    } else {
+      elapsedEnd = end;
+    }
+    int elapsedDays = elapsedEnd.difference(elapsedStart).inDays + 1;
+    if (elapsedDays < 0) elapsedDays = 0;
+    if (elapsedDays > daysInMonth) elapsedDays = daysInMonth;
+
+    int present = 0;
+    double ot = 0, gross = 0;
+    for (final a in att) {
+      if (a.workDate.isBefore(start) || a.workDate.isAfter(end)) continue;
+      if (a.hours > 0) present++;
+      if (a.hours > w.shiftHours) ot += a.hours - w.shiftHours;
+      gross += w.payFor(a.hours);
+    }
+    double advances = 0;
+    for (final a in adv) {
+      if (a.advanceDate.isBefore(start) || a.advanceDate.isAfter(end)) {
+        continue;
+      }
+      advances += a.amount;
+    }
+    final balance = await getBalance(w, asWorker: true);
+    final absent = (elapsedDays - present).clamp(0, elapsedDays);
+    return WorkerStats(
+      worker: w,
+      presentDays: present,
+      absentDays: absent,
+      overtimeHours: ot,
+      grossPay: gross,
+      advances: advances,
+      balance: balance.balance,
+      lastClearDate: balance.lastClearDate,
+    );
+  }
+
+  // ---------- Manager daily-hours grid ----------
+  /// Excel-style data for one month: every worker with hours per day.
+  static Future<List<MonthlyGridRow>> getMonthlyGrid(
+      int year, int month) async {
+    final workers = await getWorkers();
+    final daysInMonth = DateTime(year, month + 1, 0).day;
+    final start = DateTime(year, month, 1);
+    final end = DateTime(year, month, daysInMonth);
+    final rows = <MonthlyGridRow>[];
+    for (final w in workers) {
+      final att = await getAttendanceForWorker(w.id);
+      final adv = await getAdvancesForWorker(w.id);
+      final dayHours = <int, double>{};
+      double hours = 0, ot = 0, gross = 0, advances = 0;
+      for (final a in att) {
+        if (a.workDate.isBefore(start) || a.workDate.isAfter(end)) continue;
+        dayHours[a.workDate.day] = a.hours;
+        hours += a.hours;
+        if (a.hours > w.shiftHours) ot += a.hours - w.shiftHours;
+        gross += w.payFor(a.hours);
+      }
+      for (final a in adv) {
+        if (a.advanceDate.isBefore(start) ||
+            a.advanceDate.isAfter(end)) {
+          continue;
+        }
+        advances += a.amount;
+      }
+      final balance = await getBalance(w);
+      rows.add(MonthlyGridRow(
+        worker: w,
+        dayHours: dayHours,
+        totalHours: hours,
+        overtimeHours: ot,
+        grossPay: gross,
+        advances: advances,
+        balance: balance.balance,
+      ));
+    }
+    return rows;
   }
 }

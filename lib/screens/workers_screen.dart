@@ -40,13 +40,13 @@ class _WorkersScreenState extends State<WorkersScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(worker == null ? 'Naya Worker' : 'Worker Edit Karo'),
+        title: Text(worker == null ? 'New Worker' : 'Edit Worker'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: nameC,
-              decoration: const InputDecoration(labelText: 'Naam'),
+              decoration: const InputDecoration(labelText: 'Name'),
               textCapitalization: TextCapitalization.words,
             ),
             TextField(
@@ -59,7 +59,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
               controller: hoursC,
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
-                  labelText: 'Ek shift kitne ghante ki'),
+                  labelText: 'Hours per shift'),
             ),
           ],
         ),
@@ -80,7 +80,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
     if (name.isEmpty || rate <= 0) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Naam aur sahi daily rate likho')));
+            content: Text('Enter a name and a valid daily rate')));
       }
       return;
     }
@@ -99,7 +99,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _workers.isEmpty
               ? const Center(
-                  child: Text('Koi worker nahi hai.\n+ dabakar pehla worker add karo.',
+                  child: Text('No workers yet.\nTap + to add your first worker.',
                       textAlign: TextAlign.center))
               : RefreshIndicator(
                   onRefresh: _load,
@@ -119,9 +119,9 @@ class _WorkersScreenState extends State<WorkersScreen> {
                                       ? null
                                       : TextDecoration.lineThrough)),
                           subtitle: Text(
-                              '${inr(w.dailyRate)} / ${w.shiftHours} ghante'
-                              '  •  ₹${w.hourlyRate.toStringAsFixed(0)}/ghanta'
-                              '${w.isActive ? '' : '  •  Band hai'}'),
+                              '${inr(w.dailyRate)} / ${w.shiftHours} hours'
+                              '  •  ₹${w.hourlyRate.toStringAsFixed(0)}/hour'
+                              '${w.isActive ? '' : '  •  Inactive'}'),
                           trailing: PopupMenuButton<String>(
                             onSelected: (v) async {
                               if (v == 'edit') {
@@ -133,9 +133,9 @@ class _WorkersScreenState extends State<WorkersScreen> {
                                 final yes = await showDialog<bool>(
                                   context: context,
                                   builder: (c) => AlertDialog(
-                                    title: const Text('Worker hatana hai?'),
+                                    title: const Text('Remove this worker?'),
                                     content: Text(
-                                        '${w.name} ko delete karne se uski saari hajiri/advance/payment bhi delete ho jayegi.'),
+                                        'Deleting ${w.name} will also delete all of their attendance, advance and payment records.'),
                                     actions: [
                                       TextButton(
                                           onPressed: () =>
@@ -160,7 +160,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
                               PopupMenuItem(
                                   value: 'toggle',
                                   child: Text(
-                                      w.isActive ? 'Band karo' : 'Chalu karo')),
+                                      w.isActive ? 'Deactivate' : 'Activate')),
                               const PopupMenuItem(
                                   value: 'delete', child: Text('Delete')),
                             ],
@@ -172,7 +172,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
                 ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showForm(),
-        tooltip: 'Naya worker',
+        tooltip: 'New worker',
         child: const Icon(Icons.add),
       ),
     );

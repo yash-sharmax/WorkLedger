@@ -77,13 +77,13 @@ class _HajiriScreenState extends State<HajiriScreen> {
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Hajiri save ho gayi')));
+            const SnackBar(content: Text('Attendance saved')));
       }
       await _load();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Save nahi hui: $e')));
+            .showSnackBar(SnackBar(content: Text('Could not save: $e')));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -116,7 +116,7 @@ class _HajiriScreenState extends State<HajiriScreen> {
                         Text(fmtDate(_date),
                             style: const TextStyle(
                                 fontSize: 18, fontWeight: FontWeight.bold)),
-                        Text(isToday ? 'Aaj' : 'Date badalne ke liye tap karo',
+                        Text(isToday ? 'Today' : 'Tap to change date',
                             style: const TextStyle(color: Colors.grey)),
                       ],
                     ),
@@ -139,7 +139,7 @@ class _HajiriScreenState extends State<HajiriScreen> {
                 : _workers.isEmpty
                     ? const Center(
                         child: Text(
-                            'Pehle Workers tab me worker add karo.',
+                            'Add a worker in the Workers tab first.',
                             textAlign: TextAlign.center))
                     : ListView.builder(
                         itemCount: _workers.length,
@@ -172,8 +172,8 @@ class _HajiriScreenState extends State<HajiriScreen> {
                                     ],
                                   ),
                                   Text(
-                                      '${inr(w.dailyRate)} / ${w.shiftHours} ghante'
-                                      '${ot > 0 ? '  •  OT ${ot.toStringAsFixed(1)} ghante' : ''}',
+                                      '${inr(w.dailyRate)} / ${w.shiftHours} hours'
+                                      '${ot > 0 ? '  •  OT ${ot.toStringAsFixed(1)} hours' : ''}',
                                       style:
                                           const TextStyle(color: Colors.grey)),
                                   const SizedBox(height: 8),
@@ -188,7 +188,7 @@ class _HajiriScreenState extends State<HajiriScreen> {
                                       SizedBox(
                                         width: 90,
                                         child: Text(
-                                          '${h.toStringAsFixed(1)} ghante',
+                                          '${h.toStringAsFixed(1)} hours',
                                           textAlign: TextAlign.center,
                                           style: const TextStyle(
                                               fontSize: 18,
@@ -214,7 +214,7 @@ class _HajiriScreenState extends State<HajiriScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _saving ? null : _save,
         icon: const Icon(Icons.save),
-        label: _saving ? const Text('Save ho raha...') : const Text('Save Karo'),
+        label: _saving ? const Text('Saving...') : const Text('Save'),
       ),
     );
   }

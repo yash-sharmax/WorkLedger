@@ -17,8 +17,8 @@ class PaymentsScreen extends StatelessWidget {
       child: Scaffold(
         appBar: TabBar(
           tabs: [
-            Tab(icon: Icon(Icons.payments), text: 'Pagar / Clear'),
-            Tab(icon: Icon(Icons.arrow_downward), text: 'Advance'),
+            Tab(icon: Icon(Icons.payments), text: 'Pay / Clear'),
+            Tab(icon: Icon(Icons.arrow_downward), text: 'Advances'),
           ],
         ),
         body: TabBarView(
@@ -87,18 +87,18 @@ class _PayTabState extends State<_PayTab> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
-          title: Text('Pagar Do — ${_selected!.name}'),
+          title: Text('Pay — ${_selected!.name}'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Baki dena: ${inr(_balance!.balance)}',
+              Text('Balance due: ${inr(_balance!.balance)}',
                   style: const TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               TextField(
                 controller: amountC,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Raqam (₹)'),
+                decoration: const InputDecoration(labelText: 'Amount (₹)'),
               ),
               TextField(
                 controller: noteC,
@@ -107,7 +107,7 @@ class _PayTabState extends State<_PayTab> {
               ),
               const SizedBox(height: 12),
               const Text(
-                'Clear kis date tak?',
+                'Clear up to which date?',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               Row(
@@ -126,7 +126,7 @@ class _PayTabState extends State<_PayTab> {
                   ),
                   const Expanded(
                     child: Text(
-                      'Is date tak ka hisaab CLEAR ho jayega. Agle din se balance zero se naya shuru hoga.',
+                      'The account will be marked CLEAR up to this date. From the next day, the balance starts again from zero.',
                       style: TextStyle(fontSize: 11, color: Colors.grey),
                     ),
                   ),
@@ -140,7 +140,7 @@ class _PayTabState extends State<_PayTab> {
                 child: const Text('Cancel')),
             FilledButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Clear Karo')),
+                child: const Text('Mark Clear')),
           ],
         ),
       ),
@@ -153,7 +153,7 @@ class _PayTabState extends State<_PayTab> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
-              '${inr(amount)} de diye — ${fmtDate(clearDate)} tak CLEAR ho gaya')));
+              '${inr(amount)} paid — cleared up to ${fmtDate(clearDate)}')));
     }
     await _loadDetails();
   }
@@ -167,7 +167,7 @@ class _PayTabState extends State<_PayTab> {
           child: DropdownButtonFormField<Worker>(
             initialValue: _selected,
             decoration: const InputDecoration(
-                labelText: 'Worker chuno', border: OutlineInputBorder()),
+                labelText: 'Select worker', border: OutlineInputBorder()),
             items: _workers
                 .map((w) => DropdownMenuItem(value: w, child: Text(w.name)))
                 .toList(),
@@ -188,7 +188,7 @@ class _PayTabState extends State<_PayTab> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Baki dena',
+                      const Text('Balance due',
                           style: TextStyle(fontWeight: FontWeight.bold)),
                       Text(inr(_balance!.balance),
                           style: TextStyle(
@@ -203,7 +203,7 @@ class _PayTabState extends State<_PayTab> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Pagar: ${inr(_balance!.grossPay)}'),
+                      Text('Pay: ${inr(_balance!.grossPay)}'),
                       Text('Advance: ${inr(_balance!.advances)}'),
                     ],
                   ),
@@ -211,7 +211,7 @@ class _PayTabState extends State<_PayTab> {
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        'Aakhri clear: ${fmtDate(_balance!.lastClearDate!)} tak',
+                        'Last cleared: up to ${fmtDate(_balance!.lastClearDate!)}',
                         style: const TextStyle(
                             color: Colors.grey, fontSize: 12),
                       ),
@@ -222,7 +222,7 @@ class _PayTabState extends State<_PayTab> {
                     child: FilledButton.icon(
                       onPressed: _pay,
                       icon: const Icon(Icons.check_circle),
-                      label: const Text('Pagar Do / Clear Karo'),
+                      label: const Text('Pay / Mark Clear'),
                     ),
                   ),
                 ],
@@ -242,7 +242,7 @@ class _PayTabState extends State<_PayTab> {
               ? const Center(child: CircularProgressIndicator())
               : _history.isEmpty
                   ? const Center(
-                      child: Text('Abhi koi payment nahi hui.'))
+                      child: Text('No payments yet.'))
                   : ListView.builder(
                       itemCount: _history.length,
                       itemBuilder: (ctx, i) {
@@ -252,7 +252,7 @@ class _PayTabState extends State<_PayTab> {
                             leading: const Icon(Icons.check_circle,
                                 color: Colors.green),
                             title: Text(
-                                '${inr(p.amount)}  •  ${fmtDate(p.clearedThroughDate)} tak CLEAR',
+                                '${inr(p.amount)}  •  cleared up to ${fmtDate(p.clearedThroughDate)}',
                                 style: const TextStyle(
                                     fontWeight: FontWeight.bold)),
                             subtitle: Text(

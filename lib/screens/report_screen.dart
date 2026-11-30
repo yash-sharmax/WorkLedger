@@ -127,7 +127,7 @@ class _ReportScreenState extends State<ReportScreen> {
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : _rows.isEmpty
-                  ? const Center(child: Text('Koi worker nahi hai.'))
+                  ? const Center(child: Text('No workers yet.'))
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView(
@@ -140,11 +140,11 @@ class _ReportScreenState extends State<ReportScreen> {
                               padding: const EdgeInsets.all(16),
                               child: Column(
                                 children: [
-                                  _sum('Kul ghante',
+                                  _sum('Total hours',
                                       totalHours.toStringAsFixed(1)),
-                                  _sum('Kul pagar (gross)', inr(totalGross)),
-                                  _sum('Advance', inr(totalAdv)),
-                                  _sum('Payment diye', inr(totalPaid)),
+                                  _sum('Total pay (gross)', inr(totalGross)),
+                                  _sum('Advances', inr(totalAdv)),
+                                  _sum('Payments made', inr(totalPaid)),
                                 ],
                               ),
                             ),
@@ -161,15 +161,15 @@ class _ReportScreenState extends State<ReportScreen> {
                                               fontWeight: FontWeight.bold,
                                               fontSize: 16)),
                                       const SizedBox(height: 4),
-                                      _line('Kul ghante',
+                                      _line('Total hours',
                                           r.hours.toStringAsFixed(1)),
                                       _line('Overtime',
-                                          '${r.overtime.toStringAsFixed(1)} ghante'),
-                                      _line('Gross pagar', inr(r.gross)),
-                                      _line('Advance', inr(r.advances)),
-                                      _line('Payment diye', inr(r.paid)),
+                                          '${r.overtime.toStringAsFixed(1)} hours'),
+                                      _line('Gross pay', inr(r.gross)),
+                                      _line('Advances', inr(r.advances)),
+                                      _line('Payments made', inr(r.paid)),
                                       const Divider(),
-                                      _line('Is mahine ka baki',
+                                      _line("This month's balance",
                                           inr(r.gross - r.advances - r.paid),
                                           bold: true),
                                     ],
@@ -179,8 +179,8 @@ class _ReportScreenState extends State<ReportScreen> {
                           const Padding(
                             padding: EdgeInsets.all(8),
                             child: Text(
-                              'Note: mahine ka baki = gross − advance − payment. '
-                              'Clear ke baad ka balance Dashboard me dekho.',
+                              "Note: this month's balance = gross − advances − payments. "
+                              'See the Dashboard for the balance after the last clear.',
                               style: TextStyle(
                                   color: Colors.grey, fontSize: 12),
                               textAlign: TextAlign.center,

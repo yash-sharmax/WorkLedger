@@ -33,7 +33,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await Db.saveSettings(_settings);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Settings save ho gayi')));
+          const SnackBar(content: Text('Settings saved')));
     }
   }
 
@@ -46,11 +46,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Text('Default shift (ghante)',
+                const Text('Default shift (hours)',
                     style:
                         TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const Text(
-                    'Naya worker add karte time yahi shift hours pehle se bhara hoga.'),
+                    'This shift length will be pre-filled when you add a new worker.'),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<int>(
                   initialValue: _settings.defaultShiftHours,
@@ -58,7 +58,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       border: OutlineInputBorder()),
                   items: [6, 8, 10, 12]
                       .map((h) => DropdownMenuItem(
-                          value: h, child: Text('$h ghante')))
+                          value: h, child: Text('$h hours')))
                       .toList(),
                   onChanged: (v) {
                     if (v != null) {
@@ -69,11 +69,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
                 const SizedBox(height: 24),
-                const Text('Mahina kis date se shuru hota hai',
+                const Text('Which date does the month start on?',
                     style:
                         TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const Text(
-                    'Jaise Amavasya ke agle din se mahina shuru hota hai to wahi date chuno.'),
+                    'For example, if your month starts the day after Amavasya, choose that date.'),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<int>(
                   initialValue: _settings.monthStartDay,
@@ -81,7 +81,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       border: OutlineInputBorder()),
                   items: List.generate(28, (i) => i + 1)
                       .map((d) => DropdownMenuItem(
-                          value: d, child: Text('Har mahine ki $d tareekh')))
+                          value: d, child: Text('Day $d of every month')))
                       .toList(),
                   onChanged: (v) {
                     if (v != null) {
@@ -96,14 +96,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   width: double.infinity,
                   child: FilledButton(
                     onPressed: _save,
-                    child: const Text('Save Karo'),
+                    child: const Text('Save'),
                   ),
                 ),
                 const SizedBox(height: 24),
                 const Divider(),
                 const Text(
                   'Work Ledger v1.0.0\n'
-                  'Data sirf aapke account me safe hai (Supabase, har user ka data alag).',
+                  "Your data stays safe in your own account only (Supabase — every user's data is separate).",
                   style: TextStyle(color: Colors.grey),
                 ),
               ],

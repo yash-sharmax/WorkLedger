@@ -62,7 +62,7 @@ class _AdvancesScreenState extends State<AdvancesScreen> {
                 controller: amountC,
                 keyboardType: TextInputType.number,
                 decoration:
-                    const InputDecoration(labelText: 'Raqam (₹)'),
+                    const InputDecoration(labelText: 'Amount (₹)'),
               ),
               TextField(
                 controller: noteC,
@@ -118,7 +118,7 @@ class _AdvancesScreenState extends State<AdvancesScreen> {
             child: DropdownButtonFormField<Worker>(
               initialValue: _selected,
               decoration: const InputDecoration(
-                  labelText: 'Worker chuno', border: OutlineInputBorder()),
+                  labelText: 'Select worker', border: OutlineInputBorder()),
               items: _workers
                   .map((w) =>
                       DropdownMenuItem(value: w, child: Text(w.name)))
@@ -133,7 +133,7 @@ class _AdvancesScreenState extends State<AdvancesScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _list.isEmpty
-                    ? const Center(child: Text('Koi advance nahi hai.'))
+                    ? const Center(child: Text('No advances yet.'))
                     : ListView.builder(
                         itemCount: _list.length,
                         itemBuilder: (ctx, i) {
@@ -165,7 +165,7 @@ class _AdvancesScreenState extends State<AdvancesScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _selected == null ? null : _addAdvance,
         icon: const Icon(Icons.add),
-        label: const Text('Advance Do'),
+        label: const Text('Give Advance'),
       ),
     );
   }

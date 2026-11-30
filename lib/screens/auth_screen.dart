@@ -20,7 +20,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final email = _email.text.trim();
     final pass = _pass.text;
     if (email.isEmpty || pass.length < 6) {
-      setState(() => _error = 'Sahi email likho, password kam se kam 6 akshar ka ho.');
+      setState(() => _error = 'Enter a valid email. The password must be at least 6 characters.');
       return;
     }
     setState(() {
@@ -39,7 +39,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } on AuthException catch (e) {
       setState(() => _error = e.message);
     } catch (e) {
-      setState(() => _error = 'Kuch galat hua: $e');
+      setState(() => _error = 'Something went wrong: $e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -62,7 +62,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 const Text('Work Ledger',
                     style:
                         TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
-                const Text('Hajiri + Pagar, ek jagah',
+                const Text('Attendance + Pay, in one place',
                     style: TextStyle(color: Colors.grey)),
                 const SizedBox(height: 28),
                 TextField(
@@ -99,14 +99,14 @@ class _AuthScreenState extends State<AuthScreen> {
                             height: 18,
                             width: 18,
                             child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text(_isSignup ? 'Account Banao' : 'Login Karo'),
+                        : Text(_isSignup ? 'Create Account' : 'Log In'),
                   ),
                 ),
                 TextButton(
                   onPressed: () => setState(() => _isSignup = !_isSignup),
                   child: Text(_isSignup
-                      ? 'Pehle se account hai? Login karo'
-                      : 'Naya account banao'),
+                      ? 'Already have an account? Log in'
+                      : 'Create a new account'),
                 ),
               ],
             ),

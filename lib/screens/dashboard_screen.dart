@@ -29,7 +29,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final b = await Db.getAllBalances();
       if (mounted) setState(() => _balances = b);
     } catch (e) {
-      if (mounted) setState(() => _error = 'Load nahi hua: $e');
+      if (mounted) setState(() => _error = 'Could not load: $e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -59,16 +59,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Is mahine ka hisaab',
+                            const Text("This Month's Summary",
                                 style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold)),
                             const SizedBox(height: 8),
-                            _row('Kul ghante', '${totalHours.toStringAsFixed(1)} ghante'),
-                            _row('Kul pagar (gross)', inr(totalGross)),
-                            _row('Advance diye', inr(totalAdv)),
+                            _row('Total hours', '${totalHours.toStringAsFixed(1)} hours'),
+                            _row('Total pay (gross)', inr(totalGross)),
+                            _row('Advances given', inr(totalAdv)),
                             const Divider(),
-                            _row('KUL BAKI DENA', inr(totalBalance),
+                            _row('TOTAL BALANCE DUE', inr(totalBalance),
                                 bold: true),
                           ],
                         ),
@@ -79,7 +79,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       const Padding(
                         padding: EdgeInsets.all(24),
                         child: Text(
-                          'Abhi koi worker nahi hai.\nWorkers tab me jaa kar pehla worker add karo.',
+                          'No workers yet.\nGo to the Workers tab to add your first worker.',
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -94,9 +94,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 style: const TextStyle(
                                     fontWeight: FontWeight.bold)),
                             subtitle: Text(
-                              '${b.totalHours.toStringAsFixed(1)} ghante'
-                              '  •  OT ${b.overtimeHours.toStringAsFixed(1)} ghante'
-                              '  •  Rate ${inr(b.worker.dailyRate)}/${b.worker.shiftHours}gh',
+                              '${b.totalHours.toStringAsFixed(1)} hours'
+                              '  •  OT ${b.overtimeHours.toStringAsFixed(1)} hours'
+                              '  •  Rate ${inr(b.worker.dailyRate)}/${b.worker.shiftHours}h',
                             ),
                             trailing: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -110,7 +110,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           ? Colors.red.shade700
                                           : Colors.green,
                                     )),
-                                const Text('baki dena',
+                                const Text('balance due',
                                     style: TextStyle(fontSize: 11)),
                               ],
                             ),
@@ -120,8 +120,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       Padding(
                         padding: const EdgeInsets.all(8),
                         child: Text(
-                          'Balance = clear ke baad ke kaam ki pagar − advance. '
-                          'Clear ki hui raqam dobara nahi judti.',
+                          'Balance = pay for work after the last clear − advances. '
+                          'Cleared amounts are never added again.',
                           style: TextStyle(
                               color: Colors.grey.shade600, fontSize: 12),
                           textAlign: TextAlign.center,

@@ -72,9 +72,9 @@ class _HomeShellState extends State<HomeShell> {
 
   static const _titles = [
     'Dashboard',
-    'Aaj ki Hajiri',
+    "Today's Attendance",
     'Workers',
-    'Pagar / Clear',
+    'Pay / Clear',
     'Monthly Report',
   ];
 
@@ -108,10 +108,10 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(
               icon: Icon(Icons.dashboard), label: 'Dashboard'),
           NavigationDestination(
-              icon: Icon(Icons.access_time), label: 'Hajiri'),
+              icon: Icon(Icons.access_time), label: 'Attendance'),
           NavigationDestination(icon: Icon(Icons.people), label: 'Workers'),
           NavigationDestination(
-              icon: Icon(Icons.payments), label: 'Pagar'),
+              icon: Icon(Icons.payments), label: 'Pay'),
           NavigationDestination(
               icon: Icon(Icons.receipt_long), label: 'Report'),
         ],

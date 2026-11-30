@@ -8,6 +8,33 @@ class Db {
   static SupabaseClient get _c => Supabase.instance.client;
   static String get uid => _c.auth.currentUser!.id;
 
+  // ---------- Validation (defence in depth) ----------
+  // Screens validate first; these guards make sure bad data can never
+  // reach the database even if a caller forgets to check.
+  static void _checkWorker(String name, double rate, int hours) {
+    if (name.trim().isEmpty) {
+      throw ArgumentError('Worker name is required.');
+    }
+    if (rate <= 0) {
+      throw ArgumentError('Daily rate must be more than 0.');
+    }
+    if (hours < 1 || hours > 24) {
+      throw ArgumentError('Shift hours must be between 1 and 24.');
+    }
+  }
+
+  static void _checkAmount(double amount) {
+    if (amount <= 0) {
+      throw ArgumentError('Amount must be more than 0.');
+    }
+  }
+
+  static void _checkHours(double hours) {
+    if (hours < 0 || hours > 24) {
+      throw ArgumentError('Hours must be between 0 and 24.');
+    }
+  }
+
   // ---------- Settings ----------
   static Future<AppSettings> getSettings() async {
     final rows = await _c
@@ -27,13 +54,19 @@ class Db {
     });
   }
 
-  static Future<void> ensureProfile() async {
+  static Future<void> ensureProfile({String? displayName}) async {
     final user = _c.auth.currentUser;
     if (user == null) return;
+    final metaName = user.userMetadata?['display_name'];
+    final name = (displayName?.trim().isNotEmpty == true)
+        ? displayName!.trim()
+        : (metaName is String && metaName.trim().isNotEmpty)
+            ? metaName.trim()
+            : user.email?.split('@').first ?? '';
     await _c.from('profiles').upsert({
       'id': user.id,
       'email': user.email ?? '',
-      'display_name': user.email?.split('@').first ?? '',
+      'display_name': name,
     });
   }
 
@@ -49,9 +82,10 @@ class Db {
 
   static Future<void> addWorker(
       String name, double dailyRate, int shiftHours) async {
+    _checkWorker(name, dailyRate, shiftHours);
     await _c.from('workers').insert({
       'owner_id': uid,
-      'name': name,
+      'name': name.trim(),
       'daily_rate': dailyRate,
       'shift_hours': shiftHours,
       'is_active': true,
@@ -60,8 +94,9 @@ class Db {
 
   static Future<void> updateWorker(
       Worker w, String name, double dailyRate, int shiftHours) async {
+    _checkWorker(name, dailyRate, shiftHours);
     await _c.from('workers').update({
-      'name': name,
+      'name': name.trim(),
       'daily_rate': dailyRate,
       'shift_hours': shiftHours,
     }).eq('id', w.id);
@@ -110,6 +145,7 @@ class Db {
   static Future<void> saveAttendance(
       String workerId, DateTime date, double hours,
       {String? note}) async {
+    _checkHours(hours);
     if (hours <= 0) {
       await _c
           .from('attendance')
@@ -146,6 +182,7 @@ class Db {
 
   static Future<void> addAdvance(
       String workerId, double amount, DateTime date, String? note) async {
+    _checkAmount(amount);
     await _c.from('advances').insert({
       'owner_id': uid,
       'worker_id': workerId,
@@ -177,6 +214,7 @@ class Db {
   /// from zero for work after it.
   static Future<void> addPayment(String workerId, double amount,
       DateTime clearedThrough, String? note) async {
+    _checkAmount(amount);
     await _c.from('payments').insert({
       'owner_id': uid,
       'worker_id': workerId,

@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../data_service.dart';
 import '../models.dart';
+import '../widgets.dart';
 
 class ReportScreen extends StatefulWidget {
   const ReportScreen({super.key});
@@ -14,6 +15,7 @@ class _ReportScreenState extends State<ReportScreen> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   List<_Row> _rows = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -22,42 +24,55 @@ class _ReportScreenState extends State<ReportScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
-    final workers = await Db.getWorkers();
-    final start = DateTime(_month.year, _month.month, 1);
-    final end = DateTime(_month.year, _month.month + 1, 1)
-        .subtract(const Duration(days: 1));
-    final rows = <_Row>[];
-    for (final w in workers) {
-      final att = await Db.getAttendanceForWorker(w.id);
-      final adv = await Db.getAdvancesForWorker(w.id);
-      final pay = await Db.getPaymentsForWorker(w.id);
-      double hours = 0, ot = 0, gross = 0, advances = 0, paid = 0;
-      for (final a in att) {
-        if (a.workDate.isBefore(start) || a.workDate.isAfter(end)) continue;
-        hours += a.hours;
-        if (a.hours > w.shiftHours) ot += a.hours - w.shiftHours;
-        gross += w.payFor(a.hours);
-      }
-      for (final a in adv) {
-        if (a.advanceDate.isBefore(start) ||
-            a.advanceDate.isAfter(end)) {
-          continue;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final workers = await Db.getWorkers();
+      final start = DateTime(_month.year, _month.month, 1);
+      final end = DateTime(_month.year, _month.month + 1, 1)
+          .subtract(const Duration(days: 1));
+      final rows = <_Row>[];
+      for (final w in workers) {
+        final att = await Db.getAttendanceForWorker(w.id);
+        final adv = await Db.getAdvancesForWorker(w.id);
+        final pay = await Db.getPaymentsForWorker(w.id);
+        double hours = 0, ot = 0, gross = 0, advances = 0, paid = 0;
+        for (final a in att) {
+          if (a.workDate.isBefore(start) || a.workDate.isAfter(end)) continue;
+          hours += a.hours;
+          if (a.hours > w.shiftHours) ot += a.hours - w.shiftHours;
+          gross += w.payFor(a.hours);
         }
-        advances += a.amount;
+        for (final a in adv) {
+          if (a.advanceDate.isBefore(start) ||
+              a.advanceDate.isAfter(end)) {
+            continue;
+          }
+          advances += a.amount;
+        }
+        for (final p in pay) {
+          final d = p.paidAt;
+          if (d.isBefore(start) || d.isAfter(end)) continue;
+          paid += p.amount;
+        }
+        rows.add(_Row(w, hours, ot, gross, advances, paid));
       }
-      for (final p in pay) {
-        final d = p.paidAt;
-        if (d.isBefore(start) || d.isAfter(end)) continue;
-        paid += p.amount;
+      if (mounted) {
+        setState(() {
+          _rows = rows;
+          _loading = false;
+        });
       }
-      rows.add(_Row(w, hours, ot, gross, advances, paid));
-    }
-    if (mounted) {
-      setState(() {
-        _rows = rows;
-        _loading = false;
-      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error =
+              'Could not load the report. Please check your connection and try again.';
+        });
+      }
     }
   }
 
@@ -126,13 +141,16 @@ class _ReportScreenState extends State<ReportScreen> {
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator())
-              : _rows.isEmpty
-                  ? const Center(child: Text('No workers yet.'))
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 12),
+              : _error != null
+                  ? ErrorView(message: _error!, onRetry: _load)
+                  : _rows.isEmpty
+                      ? const Center(child: Text('No workers yet.'))
+                      : RefreshIndicator(
+                          onRefresh: _load,
+                          child: Centered(
+                            child: ListView(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
                         children: [
                           Card(
                             color: Colors.teal.shade50,
@@ -188,7 +206,7 @@ class _ReportScreenState extends State<ReportScreen> {
                           ),
                         ],
                       ),
-                    ),
+                    )),
         ),
       ],
     );

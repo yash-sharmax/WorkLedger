@@ -44,6 +44,27 @@ class AuthGate extends StatelessWidget {
     return StreamBuilder<AuthState>(
       stream: Supabase.instance.client.auth.onAuthStateChange,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.cloud_off,
+                        size: 48, color: Colors.grey),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Could not connect. Please check your internet and reopen the app.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
         final session = snapshot.data?.session ??
             Supabase.instance.client.auth.currentSession;
         if (session == null) return const AuthScreen();
@@ -95,7 +116,19 @@ class _HomeShellState extends State<HomeShell> {
             icon: const Icon(Icons.logout),
             tooltip: 'Logout',
             onPressed: () async {
-              await Supabase.instance.client.auth.signOut();
+              try {
+                await Supabase.instance.client.auth.signOut();
+              } catch (_) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                          'Could not log out. Please check your connection and try again.'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              }
             },
           ),
         ],

@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import '../data_service.dart';
 import '../models.dart';
+import '../widgets.dart';
 import 'advances_screen.dart';
 
 class PaymentsScreen extends StatelessWidget {
@@ -44,6 +45,8 @@ class _PayTabState extends State<_PayTab> {
   WorkerBalance? _balance;
   List<Payment> _history = [];
   bool _loading = true;
+  bool _paying = false;
+  String? _error;
 
   @override
   void initState() {
@@ -52,26 +55,53 @@ class _PayTabState extends State<_PayTab> {
   }
 
   Future<void> _loadWorkers() async {
-    final w = await Db.getWorkers(activeOnly: true);
-    if (!mounted) return;
     setState(() {
-      _workers = w;
-      _selected = w.isNotEmpty ? w.first : null;
+      _loading = true;
+      _error = null;
     });
-    await _loadDetails();
+    try {
+      final w = await Db.getWorkers(activeOnly: true);
+      if (!mounted) return;
+      setState(() {
+        _workers = w;
+        _selected = w.isNotEmpty ? w.first : null;
+      });
+      await _loadDetails();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error =
+              'Could not load workers. Please check your connection and try again.';
+        });
+      }
+    }
   }
 
   Future<void> _loadDetails() async {
-    if (_selected == null) return;
+    if (_selected == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
     setState(() => _loading = true);
-    final b = await Db.getBalance(_selected!);
-    final h = await Db.getPaymentsForWorker(_selected!.id);
-    if (mounted) {
-      setState(() {
-        _balance = b;
-        _history = h;
-        _loading = false;
-      });
+    try {
+      final b = await Db.getBalance(_selected!);
+      final h = await Db.getPaymentsForWorker(_selected!.id);
+      if (mounted) {
+        setState(() {
+          _balance = b;
+          _history = h;
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error =
+              'Could not load this worker. Please check your connection and try again.';
+        });
+      }
     }
   }
 
@@ -147,122 +177,158 @@ class _PayTabState extends State<_PayTab> {
     );
     if (ok != true) return;
     final amount = double.tryParse(amountC.text.trim()) ?? 0;
-    if (amount <= 0) return;
-    await Db.addPayment(_selected!.id, amount, clearDate,
-        noteC.text.trim().isEmpty ? null : noteC.text.trim());
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(
-              '${inr(amount)} paid — cleared up to ${fmtDate(clearDate)}')));
+    if (amount <= 0) {
+      if (mounted) {
+        showMessage(context, 'Enter an amount above 0.', isError: true);
+      }
+      return;
     }
-    await _loadDetails();
+    setState(() => _paying = true);
+    try {
+      await Db.addPayment(_selected!.id, amount, clearDate,
+          noteC.text.trim().isEmpty ? null : noteC.text.trim());
+      if (mounted) {
+        showMessage(context,
+            '${inr(amount)} paid — cleared up to ${fmtDate(clearDate)}. Balance restarts from zero from the next day.');
+      }
+      await _loadDetails();
+    } catch (e) {
+      if (mounted) showMessage(context, friendlyError(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _paying = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: DropdownButtonFormField<Worker>(
-            initialValue: _selected,
-            decoration: const InputDecoration(
-                labelText: 'Select worker', border: OutlineInputBorder()),
-            items: _workers
-                .map((w) => DropdownMenuItem(value: w, child: Text(w.name)))
-                .toList(),
-            onChanged: (w) async {
-              setState(() => _selected = w);
-              await _loadDetails();
-            },
-          ),
-        ),
-        if (_balance != null)
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12),
-            color: Colors.teal.shade50,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Balance due',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                      Text(inr(_balance!.balance),
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 20,
-                              color: _balance!.balance > 0
-                                  ? Colors.red.shade700
-                                  : Colors.green)),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Pay: ${inr(_balance!.grossPay)}'),
-                      Text('Advance: ${inr(_balance!.advances)}'),
-                    ],
-                  ),
-                  if (_balance!.lastClearDate != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        'Last cleared: up to ${fmtDate(_balance!.lastClearDate!)}',
-                        style: const TextStyle(
-                            color: Colors.grey, fontSize: 12),
-                      ),
-                    ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _pay,
-                      icon: const Icon(Icons.check_circle),
-                      label: const Text('Pay / Mark Clear'),
-                    ),
-                  ),
-                ],
-              ),
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return ErrorView(message: _error!, onRetry: _loadWorkers);
+    }
+    if (_workers.isEmpty) {
+      return const Center(
+        child: Text('No active workers yet.\nAdd a worker first.',
+            textAlign: TextAlign.center),
+      );
+    }
+    return Centered(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: DropdownButtonFormField<Worker>(
+              initialValue: _selected,
+              decoration: const InputDecoration(
+                  labelText: 'Select worker', border: OutlineInputBorder()),
+              items: _workers
+                  .map((w) => DropdownMenuItem(value: w, child: Text(w.name)))
+                  .toList(),
+              onChanged: (w) async {
+                setState(() => _selected = w);
+                await _loadDetails();
+              },
             ),
           ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text('Clear History',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-          ),
-        ),
-        Expanded(
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _history.isEmpty
-                  ? const Center(
-                      child: Text('No payments yet.'))
-                  : ListView.builder(
-                      itemCount: _history.length,
-                      itemBuilder: (ctx, i) {
-                        final p = _history[i];
-                        return Card(
-                          child: ListTile(
-                            leading: const Icon(Icons.check_circle,
-                                color: Colors.green),
-                            title: Text(
-                                '${inr(p.amount)}  •  cleared up to ${fmtDate(p.clearedThroughDate)}',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold)),
-                            subtitle: Text(
-                                '${fmtDateTime(p.paidAt)}${p.note != null ? ' • ${p.note}' : ''}'),
-                          ),
-                        );
-                      },
+          if (_balance != null)
+            Card(
+              margin: const EdgeInsets.symmetric(horizontal: 12),
+              color: Colors.teal.shade50,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Balance due',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        Text(inr(_balance!.balance),
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 20,
+                                color: _balance!.balance > 0
+                                    ? Colors.red.shade700
+                                    : Colors.green)),
+                      ],
                     ),
-        ),
-      ],
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Pay: ${inr(_balance!.grossPay)}'),
+                        Text('Advance: ${inr(_balance!.advances)}'),
+                      ],
+                    ),
+                    if (_balance!.lastClearDate != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Last cleared: up to ${fmtDate(_balance!.lastClearDate!)}',
+                          style: const TextStyle(
+                              color: Colors.grey, fontSize: 12),
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _paying ? null : _pay,
+                        icon: _paying
+                            ? const SizedBox(
+                                height: 18,
+                                width: 18,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2))
+                            : const Icon(Icons.check_circle),
+                        label: Text(
+                            _paying ? 'Saving...' : 'Pay / Mark Clear'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Clear & Reset: paying marks the account CLEAR up to the date you choose. Work after that date starts a fresh balance from zero — cleared amounts are never counted again.',
+                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Clear History',
+                  style:
+                      TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            ),
+          ),
+          Expanded(
+            child: _history.isEmpty
+                ? const Center(child: Text('No payments yet.'))
+                : ListView.builder(
+                    itemCount: _history.length,
+                    itemBuilder: (ctx, i) {
+                      final p = _history[i];
+                      return Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.check_circle,
+                              color: Colors.green),
+                          title: Text(
+                              '${inr(p.amount)}  •  cleared up to ${fmtDate(p.clearedThroughDate)}',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: Text(
+                              '${fmtDateTime(p.paidAt)}${p.note != null ? ' • ${p.note}' : ''}'),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../data_service.dart';
 import '../models.dart';
+import '../widgets.dart';
 
 class AdvancesScreen extends StatefulWidget {
   const AdvancesScreen({super.key});
@@ -14,6 +15,8 @@ class _AdvancesScreenState extends State<AdvancesScreen> {
   Worker? _selected;
   List<Advance> _list = [];
   bool _loading = true;
+  bool _busy = false;
+  String? _error;
 
   @override
   void initState() {
@@ -22,26 +25,51 @@ class _AdvancesScreenState extends State<AdvancesScreen> {
   }
 
   Future<void> _loadWorkers() async {
-    final w = await Db.getWorkers(activeOnly: true);
-    if (!mounted) return;
     setState(() {
-      _workers = w;
-      _selected = w.isNotEmpty ? w.first : null;
+      _loading = true;
+      _error = null;
     });
-    await _loadList();
+    try {
+      final w = await Db.getWorkers(activeOnly: true);
+      if (!mounted) return;
+      setState(() {
+        _workers = w;
+        _selected = w.isNotEmpty ? w.first : null;
+      });
+      await _loadList();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error =
+              'Could not load workers. Please check your connection and try again.';
+        });
+      }
+    }
   }
 
   Future<void> _loadList() async {
     if (_selected == null) {
+      if (mounted) setState(() => _loading = false);
       return;
     }
     setState(() => _loading = true);
-    final l = await Db.getAdvancesForWorker(_selected!.id);
-    if (mounted) {
-      setState(() {
-        _list = l;
-        _loading = false;
-      });
+    try {
+      final l = await Db.getAdvancesForWorker(_selected!.id);
+      if (mounted) {
+        setState(() {
+          _list = l;
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error =
+              'Could not load advances. Please check your connection and try again.';
+        });
+      }
     }
   }
 
@@ -102,70 +130,115 @@ class _AdvancesScreenState extends State<AdvancesScreen> {
     );
     if (ok != true) return;
     final amount = double.tryParse(amountC.text.trim()) ?? 0;
-    if (amount <= 0) return;
-    await Db.addAdvance(
-        _selected!.id, amount, date, noteC.text.trim().isEmpty ? null : noteC.text.trim());
-    await _loadList();
+    if (amount <= 0) {
+      if (mounted) {
+        showMessage(context, 'Enter an amount above 0.', isError: true);
+      }
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await Db.addAdvance(_selected!.id, amount, date,
+          noteC.text.trim().isEmpty ? null : noteC.text.trim());
+      if (mounted) showMessage(context, 'Advance of ${inr(amount)} saved');
+      await _loadList();
+    } catch (e) {
+      if (mounted) showMessage(context, friendlyError(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _deleteAdvance(Advance a) async {
+    final yes = await confirmDelete(
+      context,
+      title: 'Delete this advance?',
+      message: 'This will remove the advance of ${inr(a.amount)} '
+          'dated ${fmtDate(a.advanceDate)}.',
+    );
+    if (!yes) return;
+    setState(() => _busy = true);
+    try {
+      await Db.deleteAdvance(a.id);
+      if (mounted) showMessage(context, 'Advance deleted');
+      await _loadList();
+    } catch (e) {
+      if (mounted) showMessage(context, friendlyError(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: DropdownButtonFormField<Worker>(
-              initialValue: _selected,
-              decoration: const InputDecoration(
-                  labelText: 'Select worker', border: OutlineInputBorder()),
-              items: _workers
-                  .map((w) =>
-                      DropdownMenuItem(value: w, child: Text(w.name)))
-                  .toList(),
-              onChanged: (w) async {
-                setState(() => _selected = w);
-                await _loadList();
-              },
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return ErrorView(message: _error!, onRetry: _loadWorkers);
+    }
+    if (_workers.isEmpty) {
+      return const Center(
+        child: Text('No active workers yet.\nAdd a worker first.',
+            textAlign: TextAlign.center),
+      );
+    }
+    return Centered(
+      child: Scaffold(
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: DropdownButtonFormField<Worker>(
+                initialValue: _selected,
+                decoration: const InputDecoration(
+                    labelText: 'Select worker', border: OutlineInputBorder()),
+                items: _workers
+                    .map((w) =>
+                        DropdownMenuItem(value: w, child: Text(w.name)))
+                    .toList(),
+                onChanged: (w) async {
+                  setState(() => _selected = w);
+                  await _loadList();
+                },
+              ),
             ),
-          ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _list.isEmpty
-                    ? const Center(child: Text('No advances yet.'))
-                    : ListView.builder(
-                        itemCount: _list.length,
-                        itemBuilder: (ctx, i) {
-                          final a = _list[i];
-                          return Card(
-                            child: ListTile(
-                              leading: const Icon(Icons.arrow_downward,
-                                  color: Colors.orange),
-                              title: Text(inr(a.amount),
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold)),
-                              subtitle: Text(
-                                  '${fmtDate(a.advanceDate)}${a.note != null ? ' • ${a.note}' : ''}'),
-                              trailing: IconButton(
-                                icon: const Icon(Icons.delete,
-                                    color: Colors.red),
-                                onPressed: () async {
-                                  await Db.deleteAdvance(a.id);
-                                  await _loadList();
-                                },
-                              ),
+            Expanded(
+              child: _list.isEmpty
+                  ? const Center(child: Text('No advances yet.'))
+                  : ListView.builder(
+                      itemCount: _list.length,
+                      itemBuilder: (ctx, i) {
+                        final a = _list[i];
+                        return Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.arrow_downward,
+                                color: Colors.orange),
+                            title: Text(inr(a.amount),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold)),
+                            subtitle: Text(
+                                '${fmtDate(a.advanceDate)}${a.note != null ? ' • ${a.note}' : ''}'),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete,
+                                  color: Colors.red),
+                              tooltip: 'Delete advance',
+                              onPressed:
+                                  _busy ? null : () => _deleteAdvance(a),
                             ),
-                          );
-                        },
-                      ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _selected == null ? null : _addAdvance,
-        icon: const Icon(Icons.add),
-        label: const Text('Give Advance'),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed:
+              (_selected == null || _busy) ? null : _addAdvance,
+          icon: const Icon(Icons.add),
+          label: const Text('Give Advance'),
+        ),
       ),
     );
   }

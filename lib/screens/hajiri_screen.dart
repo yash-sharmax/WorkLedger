@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../data_service.dart';
 import '../models.dart';
+import '../widgets.dart';
 
 class HajiriScreen extends StatefulWidget {
   const HajiriScreen({super.key});
@@ -17,6 +18,7 @@ class _HajiriScreenState extends State<HajiriScreen> {
   Map<String, double> _hours = {};
   bool _loading = true;
   bool _saving = false;
+  String? _error;
 
   @override
   void initState() {
@@ -25,7 +27,10 @@ class _HajiriScreenState extends State<HajiriScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final workers = await Db.getWorkers(activeOnly: true);
       final saved = await Db.getAttendanceForDate(_date);
@@ -39,6 +44,11 @@ class _HajiriScreenState extends State<HajiriScreen> {
           _saved = saved;
           _hours = hours;
         });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error =
+            'Could not load attendance. Please check your connection and try again.');
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -76,14 +86,12 @@ class _HajiriScreenState extends State<HajiriScreen> {
         }
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Attendance saved')));
+        showMessage(context, 'Attendance saved');
       }
       await _load();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Could not save: $e')));
+        showMessage(context, friendlyError(e), isError: true);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -136,12 +144,15 @@ class _HajiriScreenState extends State<HajiriScreen> {
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : _workers.isEmpty
-                    ? const Center(
-                        child: Text(
-                            'Add a worker in the Workers tab first.',
-                            textAlign: TextAlign.center))
-                    : ListView.builder(
+                : _error != null
+                    ? ErrorView(message: _error!, onRetry: _load)
+                    : _workers.isEmpty
+                        ? const Center(
+                            child: Text(
+                                'Add a worker in the Workers tab first.',
+                                textAlign: TextAlign.center))
+                        : Centered(
+                            child: ListView.builder(
                         itemCount: _workers.length,
                         itemBuilder: (ctx, i) {
                           final w = _workers[i];
@@ -207,7 +218,7 @@ class _HajiriScreenState extends State<HajiriScreen> {
                             ),
                           );
                         },
-                      ),
+                      )),
           ),
         ],
       ),

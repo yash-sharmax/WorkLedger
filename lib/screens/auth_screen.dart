@@ -10,28 +10,71 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
+  final _name = TextEditingController();
   final _email = TextEditingController();
   final _pass = TextEditingController();
+  final _confirm = TextEditingController();
   bool _isSignup = false;
   bool _busy = false;
+  bool _showPass = false;
+  bool _showConfirm = false;
   String? _error;
+  String? _info;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _pass.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
 
   Future<void> _submit() async {
+    final name = _name.text.trim();
     final email = _email.text.trim();
     final pass = _pass.text;
-    if (email.isEmpty || pass.length < 6) {
-      setState(() => _error = 'Enter a valid email. The password must be at least 6 characters.');
+    if (_isSignup && name.length < 2) {
+      setState(() => _error = 'Please enter your full name.');
+      return;
+    }
+    if (email.isEmpty || !email.contains('@')) {
+      setState(() => _error = 'Enter a valid email address.');
+      return;
+    }
+    if (pass.length < 6) {
+      setState(() => _error = 'The password must be at least 6 characters.');
+      return;
+    }
+    if (_isSignup && pass != _confirm.text) {
+      setState(() => _error = 'Passwords do not match. Please try again.');
       return;
     }
     setState(() {
       _busy = true;
       _error = null;
+      _info = null;
     });
     try {
       final auth = Supabase.instance.client.auth;
       if (_isSignup) {
-        await auth.signUp(email: email, password: pass);
-        await Db.ensureProfile();
+        await auth.signUp(
+          email: email,
+          password: pass,
+          data: {'display_name': name},
+        );
+        if (auth.currentUser == null) {
+          // Email confirmation is required before the first sign-in.
+          if (mounted) {
+            setState(() {
+              _isSignup = false;
+              _info =
+                  'Account created! Please check your email to confirm your account, then log in.';
+            });
+          }
+          return;
+        }
+        await Db.ensureProfile(displayName: name);
       } else {
         await auth.signInWithPassword(email: email, password: pass);
         await Db.ensureProfile();
@@ -43,6 +86,14 @@ class _AuthScreenState extends State<AuthScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _toggleMode() {
+    setState(() {
+      _isSignup = !_isSignup;
+      _error = null;
+      _info = null;
+    });
   }
 
   @override
@@ -65,6 +116,18 @@ class _AuthScreenState extends State<AuthScreen> {
                 const Text('Attendance + Pay, in one place',
                     style: TextStyle(color: Colors.grey)),
                 const SizedBox(height: 28),
+                if (_isSignup) ...[
+                  TextField(
+                    controller: _name,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Full name',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.person),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 TextField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
@@ -77,17 +140,46 @@ class _AuthScreenState extends State<AuthScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _pass,
-                  obscureText: true,
-                  decoration: const InputDecoration(
+                  obscureText: !_showPass,
+                  decoration: InputDecoration(
                     labelText: 'Password',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.lock),
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.lock),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                          _showPass ? Icons.visibility_off : Icons.visibility),
+                      onPressed: () => setState(() => _showPass = !_showPass),
+                    ),
                   ),
                   onSubmitted: (_) => _submit(),
                 ),
+                if (_isSignup) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _confirm,
+                    obscureText: !_showConfirm,
+                    decoration: InputDecoration(
+                      labelText: 'Confirm password',
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        icon: Icon(_showConfirm
+                            ? Icons.visibility_off
+                            : Icons.visibility),
+                        onPressed: () =>
+                            setState(() => _showConfirm = !_showConfirm),
+                      ),
+                    ),
+                    onSubmitted: (_) => _submit(),
+                  ),
+                ],
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!, style: const TextStyle(color: Colors.red)),
+                ],
+                if (_info != null) ...[
+                  const SizedBox(height: 12),
+                  Text(_info!, style: const TextStyle(color: Colors.green)),
                 ],
                 const SizedBox(height: 20),
                 SizedBox(
@@ -103,7 +195,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => setState(() => _isSignup = !_isSignup),
+                  onPressed: _toggleMode,
                   child: Text(_isSignup
                       ? 'Already have an account? Log in'
                       : 'Create a new account'),

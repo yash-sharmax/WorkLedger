@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../data_service.dart';
 import '../models.dart';
+import '../widgets.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -12,6 +13,8 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   AppSettings _settings = const AppSettings();
   bool _loading = true;
+  bool _saving = false;
+  String? _error;
 
   @override
   void initState() {
@@ -20,20 +23,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _load() async {
-    final s = await Db.getSettings();
-    if (mounted) {
-      setState(() {
-        _settings = s;
-        _loading = false;
-      });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final s = await Db.getSettings();
+      if (mounted) {
+        setState(() {
+          _settings = s;
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error =
+              'Could not load settings. Please check your connection and try again.';
+        });
+      }
     }
   }
 
   Future<void> _save() async {
-    await Db.saveSettings(_settings);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Settings saved')));
+    setState(() => _saving = true);
+    try {
+      await Db.saveSettings(_settings);
+      if (mounted) showMessage(context, 'Settings saved');
+    } catch (e) {
+      if (mounted) showMessage(context, friendlyError(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -43,7 +64,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(title: const Text('Settings')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
+          : _error != null
+              ? ErrorView(message: _error!, onRetry: _load)
+              : Centered(
+                  child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
                 const Text('Default shift (hours)',
@@ -95,8 +119,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed: _save,
-                    child: const Text('Save'),
+                    onPressed: _saving ? null : _save,
+                    child: _saving
+                        ? const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Save'),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -107,7 +136,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: TextStyle(color: Colors.grey),
                 ),
               ],
-            ),
+            )),
     );
   }
 }

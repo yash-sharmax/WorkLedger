@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../data_service.dart';
 import '../models.dart';
+import '../widgets.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -29,7 +30,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final b = await Db.getAllBalances();
       if (mounted) setState(() => _balances = b);
     } catch (e) {
-      if (mounted) setState(() => _error = 'Could not load: $e');
+      if (mounted) {
+        setState(() => _error =
+            'Could not load the dashboard. Please check your connection and try again.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -48,8 +52,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(child: Text(_error!))
-              : ListView(
+              ? ErrorView(message: _error!, onRetry: _load)
+              : Centered(
+                  child: ListView(
                   padding: const EdgeInsets.all(12),
                   children: [
                     Card(
@@ -128,7 +133,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                       ),
                   ],
-                ),
+                )),
     );
   }
 

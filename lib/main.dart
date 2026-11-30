@@ -82,14 +82,18 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  // Bumped for a tab whenever it is selected, so the tab reloads its data
+  // instead of showing stale data (IndexedStack keeps screens alive, so
+  // initState only runs once per screen).
+  final List<int> _refreshTokens = [0, 0, 0, 0, 0];
 
-  static const _pages = [
-    DashboardScreen(),
-    HajiriScreen(),
-    WorkersScreen(),
-    PaymentsScreen(),
-    ReportScreen(),
-  ];
+  List<Widget> get _pages => [
+        DashboardScreen(refreshToken: _refreshTokens[0]),
+        HajiriScreen(refreshToken: _refreshTokens[1]),
+        WorkersScreen(refreshToken: _refreshTokens[2]),
+        PaymentsScreen(refreshToken: _refreshTokens[3]),
+        ReportScreen(refreshToken: _refreshTokens[4]),
+      ];
 
   static const _titles = [
     'Dashboard',
@@ -136,7 +140,12 @@ class _HomeShellState extends State<HomeShell> {
       body: IndexedStack(index: _index, children: _pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: (i) => setState(() {
+          _index = i;
+          // Reload the selected tab's data (also refreshes when the
+          // already-selected tab is tapped again).
+          _refreshTokens[i]++;
+        }),
         destinations: const [
           NavigationDestination(
               icon: Icon(Icons.dashboard), label: 'Dashboard'),

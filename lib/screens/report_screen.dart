@@ -6,7 +6,10 @@ import '../models.dart';
 import '../widgets.dart';
 
 class ReportScreen extends StatefulWidget {
-  const ReportScreen({super.key});
+  // Bumped by HomeShell whenever this tab is selected; the screen reloads
+  // its data when the token changes (see didUpdateWidget).
+  final int refreshToken;
+  const ReportScreen({super.key, this.refreshToken = 0});
   @override
   State<ReportScreen> createState() => _ReportScreenState();
 }
@@ -21,6 +24,12 @@ class _ReportScreenState extends State<ReportScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(ReportScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) _load();
   }
 
   Future<void> _load() async {

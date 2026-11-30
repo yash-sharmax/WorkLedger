@@ -8,33 +8,77 @@ import '../models.dart';
 import '../widgets.dart';
 import 'advances_screen.dart';
 
-class PaymentsScreen extends StatelessWidget {
-  const PaymentsScreen({super.key});
+class PaymentsScreen extends StatefulWidget {
+  // Bumped by HomeShell whenever this tab is selected; both inner tabs
+  // reload their data when the token changes (see didUpdateWidget).
+  final int refreshToken;
+  const PaymentsScreen({super.key, this.refreshToken = 0});
+  @override
+  State<PaymentsScreen> createState() => _PaymentsScreenState();
+}
+
+class _PaymentsScreenState extends State<PaymentsScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+  // Bumped for an inner tab whenever it is selected, so it reloads its
+  // data instead of showing stale data (TabBarView keeps tabs alive).
+  final List<int> _innerTokens = [0, 0];
+  int _prevIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(_onTabChanged);
+  }
+
+  void _onTabChanged() {
+    if (_tabController.index != _prevIndex) {
+      _prevIndex = _tabController.index;
+      setState(() => _innerTokens[_tabController.index]++);
+    }
+  }
+
+  @override
+  void didUpdateWidget(PaymentsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) {
+      setState(() => _innerTokens[_tabController.index]++);
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return const DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: TabBar(
-          tabs: [
-            Tab(icon: Icon(Icons.payments), text: 'Pay / Clear'),
-            Tab(icon: Icon(Icons.arrow_downward), text: 'Advances'),
-          ],
-        ),
-        body: TabBarView(
-          children: [
-            _PayTab(),
-            AdvancesScreen(),
-          ],
-        ),
+    return Scaffold(
+      appBar: TabBar(
+        controller: _tabController,
+        tabs: const [
+          Tab(icon: Icon(Icons.payments), text: 'Pay / Clear'),
+          Tab(icon: Icon(Icons.arrow_downward), text: 'Advances'),
+        ],
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _PayTab(refreshToken: _innerTokens[0]),
+          AdvancesScreen(refreshToken: _innerTokens[1]),
+        ],
       ),
     );
   }
 }
 
 class _PayTab extends StatefulWidget {
-  const _PayTab();
+  // Bumped by PaymentsScreen whenever this tab is selected; the tab reloads
+  // its data when the token changes (see didUpdateWidget).
+  final int refreshToken;
+  const _PayTab({this.refreshToken = 0});
   @override
   State<_PayTab> createState() => _PayTabState();
 }
@@ -52,6 +96,12 @@ class _PayTabState extends State<_PayTab> {
   void initState() {
     super.initState();
     _loadWorkers();
+  }
+
+  @override
+  void didUpdateWidget(_PayTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) _loadWorkers();
   }
 
   Future<void> _loadWorkers() async {

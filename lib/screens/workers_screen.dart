@@ -5,7 +5,10 @@ import '../models.dart';
 import '../widgets.dart';
 
 class WorkersScreen extends StatefulWidget {
-  const WorkersScreen({super.key});
+  // Bumped by HomeShell whenever this tab is selected; the screen reloads
+  // its data when the token changes (see didUpdateWidget).
+  final int refreshToken;
+  const WorkersScreen({super.key, this.refreshToken = 0});
   @override
   State<WorkersScreen> createState() => _WorkersScreenState();
 }
@@ -20,6 +23,12 @@ class _WorkersScreenState extends State<WorkersScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(WorkersScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) _load();
   }
 
   Future<void> _load() async {

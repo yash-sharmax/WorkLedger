@@ -5,7 +5,10 @@ import '../models.dart';
 import '../widgets.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  // Bumped by HomeShell whenever this tab is selected; the screen reloads
+  // its data when the token changes (see didUpdateWidget).
+  final int refreshToken;
+  const DashboardScreen({super.key, this.refreshToken = 0});
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
@@ -19,6 +22,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(DashboardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) _load();
   }
 
   Future<void> _load() async {

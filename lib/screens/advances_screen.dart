@@ -5,7 +5,10 @@ import '../models.dart';
 import '../widgets.dart';
 
 class AdvancesScreen extends StatefulWidget {
-  const AdvancesScreen({super.key});
+  // Bumped by PaymentsScreen whenever this tab is selected; the screen
+  // reloads its data when the token changes (see didUpdateWidget).
+  final int refreshToken;
+  const AdvancesScreen({super.key, this.refreshToken = 0});
   @override
   State<AdvancesScreen> createState() => _AdvancesScreenState();
 }
@@ -22,6 +25,12 @@ class _AdvancesScreenState extends State<AdvancesScreen> {
   void initState() {
     super.initState();
     _loadWorkers();
+  }
+
+  @override
+  void didUpdateWidget(AdvancesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) _loadWorkers();
   }
 
   Future<void> _loadWorkers() async {

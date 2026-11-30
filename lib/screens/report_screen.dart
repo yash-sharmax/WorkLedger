@@ -1,0 +1,228 @@
+// Monthly report: per worker — total hours, overtime, gross, advance,
+// payments, balance. Month picker included.
+import 'package:flutter/material.dart';
+import '../data_service.dart';
+import '../models.dart';
+
+class ReportScreen extends StatefulWidget {
+  const ReportScreen({super.key});
+  @override
+  State<ReportScreen> createState() => _ReportScreenState();
+}
+
+class _ReportScreenState extends State<ReportScreen> {
+  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  List<_Row> _rows = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    final workers = await Db.getWorkers();
+    final start = DateTime(_month.year, _month.month, 1);
+    final end = DateTime(_month.year, _month.month + 1, 1)
+        .subtract(const Duration(days: 1));
+    final rows = <_Row>[];
+    for (final w in workers) {
+      final att = await Db.getAttendanceForWorker(w.id);
+      final adv = await Db.getAdvancesForWorker(w.id);
+      final pay = await Db.getPaymentsForWorker(w.id);
+      double hours = 0, ot = 0, gross = 0, advances = 0, paid = 0;
+      for (final a in att) {
+        if (a.workDate.isBefore(start) || a.workDate.isAfter(end)) continue;
+        hours += a.hours;
+        if (a.hours > w.shiftHours) ot += a.hours - w.shiftHours;
+        gross += w.payFor(a.hours);
+      }
+      for (final a in adv) {
+        if (a.advanceDate.isBefore(start) ||
+            a.advanceDate.isAfter(end)) {
+          continue;
+        }
+        advances += a.amount;
+      }
+      for (final p in pay) {
+        final d = p.paidAt;
+        if (d.isBefore(start) || d.isAfter(end)) continue;
+        paid += p.amount;
+      }
+      rows.add(_Row(w, hours, ot, gross, advances, paid));
+    }
+    if (mounted) {
+      setState(() {
+        _rows = rows;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _pickMonth() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _month,
+      firstDate: DateTime(2024),
+      lastDate: DateTime(now.year, now.month + 1, 0),
+    );
+    if (picked != null) {
+      setState(() => _month = DateTime(picked.year, picked.month));
+      await _load();
+    }
+  }
+
+  static const _months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final totalGross = _rows.fold<double>(0, (s, r) => s + r.gross);
+    final totalAdv = _rows.fold<double>(0, (s, r) => s + r.advances);
+    final totalPaid = _rows.fold<double>(0, (s, r) => s + r.paid);
+    final totalHours = _rows.fold<double>(0, (s, r) => s + r.hours);
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.chevron_left),
+                onPressed: () async {
+                  setState(() => _month =
+                      DateTime(_month.year, _month.month - 1));
+                  await _load();
+                },
+              ),
+              Expanded(
+                child: InkWell(
+                  onTap: _pickMonth,
+                  child: Text(
+                    '${_months[_month.month - 1]} ${_month.year}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.chevron_right),
+                onPressed: () async {
+                  setState(() => _month =
+                      DateTime(_month.year, _month.month + 1));
+                  await _load();
+                },
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _rows.isEmpty
+                  ? const Center(child: Text('Koi worker nahi hai.'))
+                  : RefreshIndicator(
+                      onRefresh: _load,
+                      child: ListView(
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 12),
+                        children: [
+                          Card(
+                            color: Colors.teal.shade50,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                children: [
+                                  _sum('Kul ghante',
+                                      totalHours.toStringAsFixed(1)),
+                                  _sum('Kul pagar (gross)', inr(totalGross)),
+                                  _sum('Advance', inr(totalAdv)),
+                                  _sum('Payment diye', inr(totalPaid)),
+                                ],
+                              ),
+                            ),
+                          ),
+                          ..._rows.map((r) => Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(r.worker.name,
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 16)),
+                                      const SizedBox(height: 4),
+                                      _line('Kul ghante',
+                                          r.hours.toStringAsFixed(1)),
+                                      _line('Overtime',
+                                          '${r.overtime.toStringAsFixed(1)} ghante'),
+                                      _line('Gross pagar', inr(r.gross)),
+                                      _line('Advance', inr(r.advances)),
+                                      _line('Payment diye', inr(r.paid)),
+                                      const Divider(),
+                                      _line('Is mahine ka baki',
+                                          inr(r.gross - r.advances - r.paid),
+                                          bold: true),
+                                    ],
+                                  ),
+                                ),
+                              )),
+                          const Padding(
+                            padding: EdgeInsets.all(8),
+                            child: Text(
+                              'Note: mahine ka baki = gross − advance − payment. '
+                              'Clear ke baad ka balance Dashboard me dekho.',
+                              style: TextStyle(
+                                  color: Colors.grey, fontSize: 12),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+        ),
+      ],
+    );
+  }
+
+  Widget _sum(String k, String v) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [Text(k), Text(v, style: const TextStyle(fontWeight: FontWeight.bold))],
+        ),
+      );
+
+  Widget _line(String k, String v, {bool bold = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 1),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(k),
+            Text(v,
+                style: TextStyle(
+                    fontWeight: bold ? FontWeight.bold : FontWeight.normal)),
+          ],
+        ),
+      );
+}
+
+class _Row {
+  final Worker worker;
+  final double hours;
+  final double overtime;
+  final double gross;
+  final double advances;
+  final double paid;
+  _Row(this.worker, this.hours, this.overtime, this.gross, this.advances,
+      this.paid);
+}

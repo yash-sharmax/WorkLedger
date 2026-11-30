@@ -1,0 +1,1 @@
+{"redirects":[{"destination":"/workledger/","permanent":false,"source":"/"}],"rewrites":[{"destination":"/:path*","source":"/workledger/:path*"}]}

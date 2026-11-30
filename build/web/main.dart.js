@@ -95399,7 +95399,7 @@ r=J.h2(q.d,new A.aq_(),t.MV)
 r=A.a1(r,r.$ti.i("al.E"))
 s=A.a78(B.qc,s,r,new A.aq0(q),t.Ep)
 s=A.cR(A.b([new A.aB(B.cs,s,p),A.fc(J.fE(q.f)?B.FB:A.acw(new A.aq1(q),J.by(q.f)),1)],t.p),B.z,B.x,B.I)
-return new A.je(A.me(p,s,p,A.aL8(B.q9,B.a_g,q.e==null||q.w?p:q.gaaK())),p)}}
+return new A.je(A.me(p,s,p,A.aL8(B.q9,B.a_f,q.e==null||q.w?p:q.gaaK())),p)}}
 A.apV.prototype={
 $0(){var s=this.a
 s.r=!0
@@ -95572,7 +95572,7 @@ case 6:case 1:return A.v(q,r)
 case 2:return A.u(o.at(-1),r)}})
 return A.w($async$m6,r)},
 apQ(){this.J(new A.aqG(this))},
-H(a){var s,r=this,q=null,p=t.p,o=A.b([B.JN,B.aQ,B.a_e,B.a_i,B.Ue],p)
+H(a){var s,r=this,q=null,p=t.p,o=A.b([B.JN,B.aQ,B.a_d,B.a_h,B.Ue],p)
 if(r.w)B.b.O(o,A.b([A.kS(q,B.b7,!1,q,!0,B.H,q,A.n6(),r.d,q,q,q,q,q,2,B.JX,B.T,!0,q,!0,q,!1,q,B.bj,q,q,q,q,q,q,q,q,1,q,q,!1,"\u2022",q,q,q,q,q,!1,q,q,!1,q,!0,q,B.bR,q,q,q,q,q,q,q,q,q,q,q,q,!0,B.af,q,B.C5,q,q,q,q),B.aQ],p))
 o.push(A.kS(q,B.b7,!1,q,!0,B.H,q,A.n6(),r.e,q,q,q,q,q,2,B.JZ,B.T,!0,q,!0,q,!1,q,B.bj,q,q,q,q,B.ne,q,q,q,1,q,q,!1,"\u2022",q,q,q,q,q,!1,q,q,!1,q,!0,q,B.bR,q,q,q,q,q,q,q,q,q,q,q,q,!0,B.af,q,B.bs,q,q,q,q))
 o.push(B.aQ)
@@ -95686,7 +95686,7 @@ if(r.e)s=B.cn
 else{s=r.f
 if(s!=null)s=new A.iB(s,l,q)
 else{s=t.p
-s=A.b([A.hJ(new A.aB(B.cS,A.cR(A.b([B.ZR,B.cD,r.Jg("Total hours",B.d.S(m,1)+" hours"),r.Jg("Total pay (gross)","\u20b9"+B.d.S(o,0)),r.Jg("Advances given","\u20b9"+B.d.S(n,0)),B.e5,r.Wd("TOTAL BALANCE DUE","\u20b9"+B.d.S(p,0),!0)],s),B.aZ,B.x,B.I),q),B.f9,q),B.cD],s)
+s=A.b([A.hJ(new A.aB(B.cS,A.cR(A.b([B.a_k,B.cD,r.Jg("Total hours",B.d.S(m,1)+" hours"),r.Jg("Total pay (gross)","\u20b9"+B.d.S(o,0)),r.Jg("Advances given","\u20b9"+B.d.S(n,0)),B.e5,r.Wd("TOTAL BALANCE DUE","\u20b9"+B.d.S(p,0),!0)],s),B.aZ,B.x,B.I),q),B.f9,q),B.cD],s)
 if(J.fE(r.d))s.push(B.Qv)
 B.b.O(s,J.h2(r.d,new A.asK(),t.l7))
 if(J.lc(r.d))s.push(new A.aB(B.fo,A.ay("Balance = pay for work after the last clear \u2212 advances. Cleared amounts are never added again.",q,q,q,q,A.eL(q,q,B.dZ,q,q,q,q,q,q,q,q,12,q,q,q,q,q,!0,q,q,q,q,q,q,q,q),B.b2,q,q),q))
@@ -95726,7 +95726,7 @@ o=A.ay(o,q,q,q,q,B.c0,q,q,q)
 p=A.ay(B.d.S(a.b,1)+" hours  \u2022  OT "+B.d.S(a.c,1)+" hours  \u2022  Rate "+("\u20b9"+B.d.S(p.d,0))+"/"+p.e+"h",q,q,q,q,q,q,q,q)
 s=a.f
 r=B.d.S(s,0)
-return A.hJ(A.Pl(n,p,o,A.cR(A.b([A.ay("\u20b9"+r,q,q,q,q,A.eL(q,q,s>0?B.fa:B.iz,q,q,q,q,q,q,q,q,16,q,q,B.bg,q,q,!0,q,q,q,q,q,q,q,q),q,q,q),B.a_d],t.p),B.e_,B.ej,B.I)),q,q)},
+return A.hJ(A.Pl(n,p,o,A.cR(A.b([A.ay("\u20b9"+r,q,q,q,q,A.eL(q,q,s>0?B.fa:B.iz,q,q,q,q,q,q,q,q,16,q,q,B.bg,q,q,!0,q,q,q,q,q,q,q,q),q,q,q),B.a_c],t.p),B.e_,B.ej,B.I)),q,q)},
 $S:600}
 A.Bv.prototype={
 a9(){var s=t.N
@@ -95835,7 +95835,7 @@ if(q!=null)q=new A.iB(q,s.gafH(),r)
 else q=J.fE(s.e)?B.FD:new A.je(A.acw(new A.auZ(s),J.by(s.e)),r)}m=A.cR(A.b([new A.aB(B.cs,n,r),A.fc(q,1)],m),B.z,B.x,B.I)
 q=s.x
 p=q?r:s.gao_()
-return A.me(r,m,r,A.aL8(B.JM,q?B.a_1:B.jp,p))}}
+return A.me(r,m,r,A.aL8(B.JM,q?B.a_0:B.jp,p))}}
 A.auM.prototype={
 $0(){var s=this.a
 s.w=!0
@@ -96082,7 +96082,7 @@ q=t.p
 r=A.b([new A.aB(B.cs,A.a78(B.qc,s,r,new A.axh(n),t.Ep),m)],q)
 s=n.f
 if(s!=null){s=B.d.S(s.f,0)
-s=A.b([A.d2(A.b([B.ZT,A.ay("\u20b9"+s,m,m,m,m,A.eL(m,m,n.f.f>0?B.fa:B.iz,m,m,m,m,m,m,m,m,20,m,m,B.bg,m,m,!0,m,m,m,m,m,m,m,m),m,m,m)],q),B.z,B.cd,B.I,0,m),B.jc,A.d2(A.b([A.ay("Pay: "+("\u20b9"+B.d.S(n.f.d,0)),m,m,m,m,m,m,m,m),A.ay("Advance: "+("\u20b9"+B.d.S(n.f.e,0)),m,m,m,m,m,m,m,m)],q),B.z,B.cd,B.I,0,m)],q)
+s=A.b([A.d2(A.b([B.ZS,A.ay("\u20b9"+s,m,m,m,m,A.eL(m,m,n.f.f>0?B.fa:B.iz,m,m,m,m,m,m,m,m,20,m,m,B.bg,m,m,!0,m,m,m,m,m,m,m,m),m,m,m)],q),B.z,B.cd,B.I,0,m),B.jc,A.d2(A.b([A.ay("Pay: "+("\u20b9"+B.d.S(n.f.d,0)),m,m,m,m,m,m,m,m),A.ay("Advance: "+("\u20b9"+B.d.S(n.f.e,0)),m,m,m,m,m,m,m,m)],q),B.z,B.cd,B.I,0,m)],q)
 q=n.f.r
 if(q!=null)s.push(new A.aB(B.l2,A.ay("Last cleared: up to "+A.iq(q),m,m,m,m,B.eK,m,m,m),m))
 s.push(B.aQ)
@@ -96132,8 +96132,8 @@ return new A.mp(new A.axb(s.a,s.b,s.c,s.d),null)},
 $S:124}
 A.axb.prototype={
 $2(a,b){var s=this,r=null,q=s.b,p=A.ay("Pay \u2014 "+q.e.c,r,r,r,r,r,r,r,r),o=s.a,n=t.p
-q=A.cR(A.b([A.ay("Balance due: "+("\u20b9"+B.d.S(q.f.f,0)),r,r,r,r,B.c0,r,r,r),B.cD,A.kS(r,B.b7,!1,r,!0,B.H,r,A.n6(),s.c,r,r,r,r,r,2,B.qd,B.T,!0,r,!0,r,!1,r,B.bj,r,r,r,r,B.ji,r,r,r,1,r,r,!1,"\u2022",r,r,r,r,r,!1,r,r,!1,r,!0,r,B.bR,r,r,r,r,r,r,r,r,r,r,r,r,!0,B.af,r,B.bs,r,r,r,r),A.kS(r,B.b7,!1,r,!0,B.H,r,A.n6(),s.d,r,r,r,r,r,2,B.qa,B.T,!0,r,!0,r,!1,r,B.bj,r,r,r,r,r,r,r,r,1,r,r,!1,"\u2022",r,r,r,r,r,!1,r,r,!1,r,!0,r,B.bR,r,r,r,r,r,r,r,r,r,r,r,r,!0,B.af,r,B.bs,r,r,r,r),B.aQ,B.a_f,A.d2(A.b([A.jH(A.ay(A.iq(o.a),r,r,r,r,r,r,r,r),new A.ax8(o,q,b),r),B.IO],n),B.z,B.x,B.I,0,r)],n),B.aZ,B.x,B.aU)
-return A.a3l(A.b([A.jH(B.jo,new A.ax9(a),r),A.va(B.a_8,new A.axa(a))],n),q,p)},
+q=A.cR(A.b([A.ay("Balance due: "+("\u20b9"+B.d.S(q.f.f,0)),r,r,r,r,B.c0,r,r,r),B.cD,A.kS(r,B.b7,!1,r,!0,B.H,r,A.n6(),s.c,r,r,r,r,r,2,B.qd,B.T,!0,r,!0,r,!1,r,B.bj,r,r,r,r,B.ji,r,r,r,1,r,r,!1,"\u2022",r,r,r,r,r,!1,r,r,!1,r,!0,r,B.bR,r,r,r,r,r,r,r,r,r,r,r,r,!0,B.af,r,B.bs,r,r,r,r),A.kS(r,B.b7,!1,r,!0,B.H,r,A.n6(),s.d,r,r,r,r,r,2,B.qa,B.T,!0,r,!0,r,!1,r,B.bj,r,r,r,r,r,r,r,r,1,r,r,!1,"\u2022",r,r,r,r,r,!1,r,r,!1,r,!0,r,B.bR,r,r,r,r,r,r,r,r,r,r,r,r,!0,B.af,r,B.bs,r,r,r,r),B.aQ,B.a_e,A.d2(A.b([A.jH(A.ay(A.iq(o.a),r,r,r,r,r,r,r,r),new A.ax8(o,q,b),r),B.IO],n),B.z,B.x,B.I,0,r)],n),B.aZ,B.x,B.aU)
+return A.a3l(A.b([A.jH(B.jo,new A.ax9(a),r),A.va(B.a_7,new A.axa(a))],n),q,p)},
 $S:125}
 A.ax8.prototype={
 $0(){var s=0,r=A.x(t.H),q=this,p,o,n,m
@@ -96344,7 +96344,7 @@ s.push(B.HC)
 s.push(B.HD)
 r=J.h2(m.f,new A.azo(m),t.VZ)
 r=A.a1(r,r.$ti.i("al.E"))
-g=A.b([g,B.aQ,B.a_a,B.jc,A.hJ(A.amo(new A.Ne(s,l,l,12,r,A.aVg(s),l),l,B.T,l,l,B.aM),l,l)],e)
+g=A.b([g,B.aQ,B.a_9,B.jc,A.hJ(A.amo(new A.Ne(s,l,l,12,r,A.aVg(s),l),l,B.T,l,l,B.aM),l,l)],e)
 s=m.e
 B.b.O(g,new A.a5(s,new A.azp(m),A.a_(s).i("a5<1,e>")))
 g.push(B.Qx)
@@ -96486,7 +96486,7 @@ break
 case 5:return A.v(null,r)
 case 1:return A.u(p.at(-1),r)}})
 return A.w($async$B8,r)},
-H(a){var s,r,q,p,o,n,m,l=this,k=null,j=A.aFy(k,B.a_3)
+H(a){var s,r,q,p,o,n,m,l=this,k=null,j=A.aFy(k,B.a_2)
 if(l.e)s=B.cn
 else{s=l.r
 if(s!=null)s=new A.iB(s,l.gaoM(),k)
@@ -96503,7 +96503,7 @@ m=A.a1(new A.a5(p,new A.aAk(),m),m.i("al.E"))
 s=A.a78(B.qb,s.b,m,new A.aAl(l),q)
 q=l.f
 m=q?k:l.gaoN()
-s=new A.je(A.Pm(A.b([B.a_h,B.ZZ,B.cD,r,B.n3,B.a_0,B.ZF,B.cD,s,B.n3,A.cP(A.va(q?B.jb:B.jp,m),k,1/0),B.n3,B.e5,B.a_7],t.p),B.cS,k,!1),k)}}return A.me(j,s,k,k)}}
+s=new A.je(A.Pm(A.b([B.a_g,B.ZY,B.cD,r,B.n3,B.a__,B.ZF,B.cD,s,B.n3,A.cP(A.va(q?B.jb:B.jp,m),k,1/0),B.n3,B.e5,B.a_6],t.p),B.cS,k,!1),k)}}return A.me(j,s,k,k)}}
 A.aAb.prototype={
 $0(){var s=this.a
 s.e=!0
@@ -96673,7 +96673,7 @@ break
 case 5:return A.v(null,r)
 case 1:return A.u(p.at(-1),r)}})
 return A.w($async$AA,r)},
-H(a){var s,r,q,p,o,n,m=this,l=null,k=m.d,j=m.e,i=t.p,h=A.aFy(A.b([A.dM(l,l,l,B.q7,l,l,m.gakw(),l,l,l,"Logout")],i),B.a_4)
+H(a){var s,r,q,p,o,n,m=this,l=null,k=m.d,j=m.e,i=t.p,h=A.aFy(A.b([A.dM(l,l,l,B.q7,l,l,m.gakw(),l,l,l,"Logout")],i),B.a_3)
 if(m.w)i=B.cn
 else{s=m.x
 r=m.gar7()
@@ -96694,7 +96694,7 @@ p=A.d2(A.b([q,A.fc(A.ay(B.ii[A.aW(p)-1]+" "+A.aE(p),l,l,l,l,B.jm,B.b2,l,l),1),A.
 q=A.b([B.a_l,B.cD,m.k9("Present days",""+j.b+" days"),m.k9("Absent days",""+j.c+" days"),m.k9("Overtime",B.d.S(j.d,1)+" hours"),m.k9("Gross pay","\u20b9"+B.d.S(j.e,0)),m.k9("Advances","\u20b9"+B.d.S(j.f,0)),B.e5,m.YN("Balance","\u20b9"+B.d.S(j.r,0),!0)],i)
 o=j.w
 if(o!=null)q.push(new A.aB(B.l2,A.ay("Balance after clear on "+A.iq(o)+".",l,l,l,l,B.eK,l,l,l),l))
-s=A.b([s,B.aQ,p,A.hJ(new A.aB(B.cS,A.cR(q,B.aZ,B.x,B.I),l),B.f9,l),B.aQ,B.a_k,B.jc],i)
+s=A.b([s,B.aQ,p,A.hJ(new A.aB(B.cS,A.cR(q,B.aZ,B.x,B.I),l),B.f9,l),B.aQ,B.a_j,B.jc],i)
 if(m.f.length===0)s.push(B.Qu)
 q=m.f
 B.b.O(s,new A.a5(q,new A.aCH(k),A.a_(q).i("a5<1,e>")))
@@ -96705,7 +96705,7 @@ p=m.as
 p=A.kS(l,B.b7,!1,l,!0,B.H,l,A.n6(),m.z,l,l,l,l,l,2,A.BQ(l,B.cy,l,l,l,l,l,l,!0,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,l,"Confirm new password",!0,!0,!1,l,B.q4,l,l,l,l,l,l,A.dM(l,l,l,A.kh(p?B.ib:B.ia,l,l),l,l,new A.aCJ(m),l,l,l,l),l,l,l,l,l),B.T,!0,l,!0,l,!1,l,B.bj,l,l,l,l,l,l,l,l,1,l,l,!p,"\u2022",l,l,l,l,l,!1,l,l,!1,l,!0,l,B.bR,l,l,l,l,l,l,l,l,l,l,l,l,!0,B.af,l,B.bs,l,l,l,l)
 o=m.at
 n=o?l:m.gac_()
-s.push(A.hJ(new A.aB(B.cS,A.cR(A.b([B.a__,B.ZG,B.aQ,q,B.aQ,p,B.aQ,A.cP(A.va(o?B.jb:B.a_b,n),l,1/0)],i),B.aZ,B.x,B.I),l),l,l))
+s.push(A.hJ(new A.aB(B.cS,A.cR(A.b([B.ZZ,B.ZG,B.aQ,q,B.aQ,p,B.aQ,A.cP(A.va(o?B.jb:B.a_a,n),l,1/0)],i),B.aZ,B.x,B.I),l),l,l))
 i=A.aia(new A.je(A.Pm(s,B.cs,l,!1),l),r)}}return A.me(h,i,l,l)},
 YN(a,b,c){var s=null,r=A.ay(a,s,s,s,s,s,s,s,s)
 return new A.aB(B.l1,A.d2(A.b([r,A.ay(b,s,s,s,s,A.eL(s,s,s,s,s,s,s,s,s,s,s,s,s,s,c?B.bg:B.p,s,s,!0,s,s,s,s,s,s,s,s),s,s,s)],t.p),B.z,B.cd,B.I,0,s),s)},
@@ -97106,7 +97106,7 @@ return new A.aB(new A.at(r,0,r,0),this.a.c,null)},
 $S:611}
 A.iB.prototype={
 H(a){var s=null
-return A.ex(new A.aB(B.hT,A.cR(A.b([B.q8,B.aQ,A.ay(this.c,s,s,s,s,s,B.b2,s,s),B.n2,A.aL5(B.JD,B.ZS,this.d)],t.p),B.z,B.x,B.aU),s),s,s)}}
+return A.ex(new A.aB(B.hT,A.cR(A.b([B.q8,B.aQ,A.ay(this.c,s,s,s,s,s,B.b2,s,s),B.n2,A.aL5(B.JD,B.ZR,this.d)],t.p),B.z,B.x,B.aU),s),s,s)}}
 A.aEi.prototype={
 $1(a){var s=null,r=A.ay(this.a,s,s,s,s,s,s,s,s),q=A.ay(this.b,s,s,s,s,s,s,s,s)
 return A.a3l(A.b([A.jH(B.jo,new A.aEg(a),s),A.va(B.Ci,new A.aEh(a))],t.p),q,r)},
@@ -104130,19 +104130,19 @@ B.Fy=new A.zS(null,null,null,null,null,null)
 B.ZI=new A.bw("No payments yet.",null,null,null,null,null,null,null,null,null,null)
 B.Fz=new A.fa(B.V,null,null,B.ZI,null)
 B.b2=new A.ms(2,"center")
-B.a_5=new A.bw("No workers yet.\nTap + to add your first worker.",null,null,B.b2,null,null,null,null,null,null,null)
-B.FA=new A.fa(B.V,null,null,B.a_5,null)
+B.a_4=new A.bw("No workers yet.\nTap + to add your first worker.",null,null,B.b2,null,null,null,null,null,null,null)
+B.FA=new A.fa(B.V,null,null,B.a_4,null)
 B.a2R=new A.apG(0,"material")
 B.FO=new A.k1(null,null,null,null,null,null,null,null,null,null)
 B.cn=new A.fa(B.V,null,null,B.FO,null)
-B.a_6=new A.bw("No advances yet.",null,null,null,null,null,null,null,null,null,null)
-B.FB=new A.fa(B.V,null,null,B.a_6,null)
+B.a_5=new A.bw("No advances yet.",null,null,null,null,null,null,null,null,null,null)
+B.FB=new A.fa(B.V,null,null,B.a_5,null)
 B.ZH=new A.bw("No workers yet.",null,null,null,null,null,null,null,null,null,null)
 B.FC=new A.fa(B.V,null,null,B.ZH,null)
 B.a_m=new A.bw("No active workers yet.\nAdd a worker first.",null,null,B.b2,null,null,null,null,null,null,null)
 B.oz=new A.fa(B.V,null,null,B.a_m,null)
-B.ZV=new A.bw("Add a worker in the Workers tab first.",null,null,B.b2,null,null,null,null,null,null,null)
-B.FD=new A.fa(B.V,null,null,B.ZV,null)
+B.ZU=new A.bw("Add a worker in the Workers tab first.",null,null,B.b2,null,null,null,null,null,null,null)
+B.FD=new A.fa(B.V,null,null,B.ZU,null)
 B.FE=new A.iw(0,"close")
 B.oA=new A.iw(1,"error")
 B.FF=new A.iw(2,"join")
@@ -104355,16 +104355,16 @@ B.hO=new A.Nc(1,"elevated")
 B.Hx=new A.a5J(1,"latency")
 B.a_n=new A.bw("Worker",null,null,null,null,null,null,null,null,null,null)
 B.Hy=new A.jf(B.a_n,!1)
-B.a_j=new A.bw("Total",null,null,null,null,null,null,null,null,null,null)
-B.Hz=new A.jf(B.a_j,!0)
-B.a_9=new A.bw("OT",null,null,null,null,null,null,null,null,null,null)
-B.HA=new A.jf(B.a_9,!0)
+B.a_i=new A.bw("Total",null,null,null,null,null,null,null,null,null,null)
+B.Hz=new A.jf(B.a_i,!0)
+B.a_8=new A.bw("OT",null,null,null,null,null,null,null,null,null,null)
+B.HA=new A.jf(B.a_8,!0)
 B.a_o=new A.bw("Gross",null,null,null,null,null,null,null,null,null,null)
 B.HB=new A.jf(B.a_o,!0)
 B.ZE=new A.bw("Adv",null,null,null,null,null,null,null,null,null,null)
 B.HC=new A.jf(B.ZE,!0)
-B.a_c=new A.bw("Balance",null,null,null,null,null,null,null,null,null,null)
-B.HD=new A.jf(B.a_c,!0)
+B.a_b=new A.bw("Balance",null,null,null,null,null,null,null,null,null,null)
+B.HD=new A.jf(B.a_b,!0)
 B.HE=new A.Au(null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
 B.dc=new A.k5(0,"calendar")
 B.cP=new A.k5(1,"input")
@@ -104555,8 +104555,8 @@ B.GB=new A.F(1,0.9333333333333333,0.9333333333333333,0.9333333333333333,B.e)
 B.OC=new A.cx([50,B.oX,100,B.GH,200,B.GB,300,B.oZ,350,B.dY,400,B.kl,500,B.p4,600,B.dZ,700,B.db,800,B.cN,850,B.kr,900,B.oG],t.pl)
 B.iA=new A.lP(B.OC,1,0.6196078431372549,0.6196078431372549,0.6196078431372549,B.e)
 B.XB=new A.q(!0,B.iA,null,null,null,null,11,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-B.ZY=new A.bw("The account will be marked CLEAR up to this date. From the next day, the balance starts again from zero.",null,B.XB,null,null,null,null,null,null,null,null)
-B.IO=new A.qj(1,B.fs,B.ZY,null)
+B.ZX=new A.bw("The account will be marked CLEAR up to this date. From the next day, the balance starts again from zero.",null,B.XB,null,null,null,null,null,null,null,null)
+B.IO=new A.qj(1,B.fs,B.ZX,null)
 B.IP=new A.B8(null,null,null,null,null,null,null,null,null,null,null,null,null)
 B.hV=new A.lx(!1,!1,!1,!1)
 B.hW=new A.lx(!1,!1,!1,!0)
@@ -106102,20 +106102,20 @@ B.Qr=new A.Q1(0,"nearestOverlay")
 B.Qs=new A.Q1(1,"rootOverlay")
 B.Iz=new A.at(16,16,16,4)
 B.c1=new A.q(!0,null,null,null,null,null,16,B.bg,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-B.ZX=new A.bw("Clear History",null,B.c1,null,null,null,null,null,null,null,null)
-B.CX=new A.e0(B.k0,null,null,B.ZX,null)
+B.ZW=new A.bw("Clear History",null,B.c1,null,null,null,null,null,null,null,null)
+B.CX=new A.e0(B.k0,null,null,B.ZW,null)
 B.Qt=new A.aB(B.Iz,B.CX,null)
-B.ZU=new A.bw("No attendance recorded this month yet.",null,null,B.b2,null,null,null,null,null,null,null)
-B.Qu=new A.aB(B.cS,B.ZU,null)
-B.ZW=new A.bw("No workers yet.\nGo to the Workers tab to add your first worker.",null,null,B.b2,null,null,null,null,null,null,null)
-B.Qv=new A.aB(B.hT,B.ZW,null)
+B.ZT=new A.bw("No attendance recorded this month yet.",null,null,B.b2,null,null,null,null,null,null,null)
+B.Qu=new A.aB(B.cS,B.ZT,null)
+B.ZV=new A.bw("No workers yet.\nGo to the Workers tab to add your first worker.",null,null,B.b2,null,null,null,null,null,null,null)
+B.Qv=new A.aB(B.hT,B.ZV,null)
 B.Iv=new A.at(0,8,0,0)
 B.Ch=new A.q(!0,B.ma,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
 B.ZP=new A.bw("Inactive",null,B.Ch,null,null,null,null,null,null,null,null)
 B.Qw=new A.aB(B.Iv,B.ZP,null)
 B.eK=new A.q(!0,B.iA,null,null,null,null,12,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-B.a_2=new A.bw("Note: this month's balance = gross \u2212 advances \u2212 payments. See the Dashboard for the balance after the last clear.",null,B.eK,B.b2,null,null,null,null,null,null,null)
-B.Qx=new A.aB(B.fo,B.a_2,null)
+B.a_1=new A.bw("Note: this month's balance = gross \u2212 advances \u2212 payments. See the Dashboard for the balance after the last clear.",null,B.eK,B.b2,null,null,null,null,null,null,null)
+B.Qx=new A.aB(B.fo,B.a_1,null)
 B.x2=new A.vV(null)
 B.cf=new A.Q8(0,"fill")
 B.by=new A.Q8(1,"stroke")
@@ -106886,28 +106886,28 @@ B.ZL=new A.bw("Could not connect. Please check your internet and reopen the app.
 B.ZN=new A.bw("Clear & Reset: paying marks the account CLEAR up to the date you choose. Work after that date starts a fresh balance from zero \u2014 cleared amounts are never counted again.",null,B.eK,B.b2,null,null,null,null,null,null,null)
 B.ZO=new A.bw("Change",null,null,null,null,null,null,null,null,null,null)
 B.ZQ=new A.bw("Date: ",null,null,null,null,null,null,null,null,null,null)
-B.ZR=new A.bw("This Month's Summary",null,B.c1,null,null,null,null,null,null,null,null)
-B.ZS=new A.bw("Retry",null,null,null,null,null,null,null,null,null,null)
-B.ZT=new A.bw("Balance due",null,B.c0,null,null,null,null,null,null,null,null)
-B.ZZ=new A.bw("This shift length will be pre-filled when you add a new worker.",null,null,null,null,null,null,null,null,null,null)
-B.a__=new A.bw("Change Password",null,B.c1,null,null,null,null,null,null,null,null)
-B.a_0=new A.bw("Which date does the month start on?",null,B.c1,null,null,null,null,null,null,null,null)
-B.a_1=new A.bw("Saving...",null,null,null,null,null,null,null,null,null,null)
-B.a_3=new A.bw("Settings",null,null,null,null,null,null,null,null,null,null)
-B.a_4=new A.bw("My Profile",null,null,null,null,null,null,null,null,null,null)
-B.a_7=new A.bw("Work Ledger v1.0.0\nYour data stays safe in your own account only (Supabase \u2014 every user's data is separate).",null,B.jn,null,null,null,null,null,null,null,null)
-B.a_8=new A.bw("Mark Clear",null,null,null,null,null,null,null,null,null,null)
-B.a_a=new A.bw("Daily Hours",null,B.c1,null,null,null,null,null,null,null,null)
-B.a_b=new A.bw("Change Password",null,null,null,null,null,null,null,null,null,null)
+B.ZR=new A.bw("Retry",null,null,null,null,null,null,null,null,null,null)
+B.ZS=new A.bw("Balance due",null,B.c0,null,null,null,null,null,null,null,null)
+B.ZY=new A.bw("This shift length will be pre-filled when you add a new worker.",null,null,null,null,null,null,null,null,null,null)
+B.ZZ=new A.bw("Change Password",null,B.c1,null,null,null,null,null,null,null,null)
+B.a__=new A.bw("Which date does the month start on?",null,B.c1,null,null,null,null,null,null,null,null)
+B.a_0=new A.bw("Saving...",null,null,null,null,null,null,null,null,null,null)
+B.a_2=new A.bw("Settings",null,null,null,null,null,null,null,null,null,null)
+B.a_3=new A.bw("My Profile",null,null,null,null,null,null,null,null,null,null)
+B.a_6=new A.bw("Work Ledger v1.0.0\nYour data stays safe in your own account only (Supabase \u2014 every user's data is separate).",null,B.jn,null,null,null,null,null,null,null,null)
+B.a_7=new A.bw("Mark Clear",null,null,null,null,null,null,null,null,null,null)
+B.a_9=new A.bw("Daily Hours",null,B.c1,null,null,null,null,null,null,null,null)
+B.a_a=new A.bw("Change Password",null,null,null,null,null,null,null,null,null,null)
 B.XS=new A.q(!0,null,null,null,null,null,11,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-B.a_d=new A.bw("balance due",null,B.XS,null,null,null,null,null,null,null,null)
+B.a_c=new A.bw("balance due",null,B.XS,null,null,null,null,null,null,null,null)
 B.Xr=new A.q(!0,null,null,null,null,null,30,B.bg,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-B.a_e=new A.bw("Work Ledger",null,B.Xr,null,null,null,null,null,null,null,null)
-B.a_f=new A.bw("Clear up to which date?",null,B.c0,null,null,null,null,null,null,null,null)
-B.a_g=new A.bw("Give Advance",null,null,null,null,null,null,null,null,null,null)
-B.a_h=new A.bw("Default shift (hours)",null,B.c1,null,null,null,null,null,null,null,null)
-B.a_i=new A.bw("Attendance + Pay, in one place",null,B.jn,null,null,null,null,null,null,null,null)
-B.a_k=new A.bw("Attendance",null,B.c1,null,null,null,null,null,null,null,null)
+B.a_d=new A.bw("Work Ledger",null,B.Xr,null,null,null,null,null,null,null,null)
+B.a_e=new A.bw("Clear up to which date?",null,B.c0,null,null,null,null,null,null,null,null)
+B.a_f=new A.bw("Give Advance",null,null,null,null,null,null,null,null,null,null)
+B.a_g=new A.bw("Default shift (hours)",null,B.c1,null,null,null,null,null,null,null,null)
+B.a_h=new A.bw("Attendance + Pay, in one place",null,B.jn,null,null,null,null,null,null,null,null)
+B.a_j=new A.bw("Attendance",null,B.c1,null,null,null,null,null,null,null,null)
+B.a_k=new A.bw("Overall Balance Due",null,B.c1,null,null,null,null,null,null,null,null)
 B.a_l=new A.bw("This Month",null,B.c1,null,null,null,null,null,null,null,null)
 B.a2Q=new A.aou(0,"system")
 B.PZ=new A.i(0.056,0.024)

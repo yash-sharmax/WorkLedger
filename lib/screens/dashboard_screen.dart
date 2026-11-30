@@ -73,7 +73,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text("This Month's Summary",
+                            const Text("Overall Balance Due",
                                 style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold)),

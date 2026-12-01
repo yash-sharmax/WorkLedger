@@ -195,7 +195,6 @@ class _WorkersScreenState extends State<WorkersScreen> {
                     ),
       floatingActionButton: FloatingActionButton(
         onPressed: _busy ? null : () => _showForm(),
-        tooltip: 'New worker',
         child: const Icon(Icons.add),
       ),
     );

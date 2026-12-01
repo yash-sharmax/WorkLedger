@@ -342,7 +342,11 @@ class _ExportScreenState extends State<ExportScreen> {
         }
       }
       excel.delete('Sheet1');
-      final bytes = excel.save();
+      // Use encode(), NOT save(): on web, save() triggers a browser
+      // download of 'FlutterExcel.xlsx' itself AND returns the bytes,
+      // so our own download below would produce a second, duplicate
+      // file. encode() returns the same bytes with no side effect.
+      final bytes = excel.encode();
       if (bytes == null) {
         throw StateError('Could not create the file.');
       }

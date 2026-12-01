@@ -151,6 +151,84 @@ class Db {
     return Worker.fromMap(row);
   }
 
+  // ---------- Account ----------
+  /// The signed-in user's own profile (name, email, role). Falls back to
+  /// the auth metadata / email when no profiles row exists yet.
+  static Future<UserProfile> getMyProfile() async {
+    final user = _c.auth.currentUser;
+    final email = (user?.email ?? '').trim().toLowerCase();
+    String name = '';
+    String role = 'manager';
+    try {
+      final row = await _c
+          .from('profiles')
+          .select('display_name, email, role')
+          .eq('id', uid)
+          .maybeSingle();
+      if (row != null) {
+        name = ((row as Map)['display_name'] as String?) ?? '';
+        role = ((row as Map)['role'] as String?) ?? 'manager';
+      }
+    } catch (_) {}
+    if (name.isEmpty) {
+      final meta = user?.userMetadata?['display_name'];
+      if (meta is String) name = meta.trim();
+    }
+    if (name.isEmpty && email.isNotEmpty) name = email.split('@').first;
+    return UserProfile(name: name, email: email, role: role);
+  }
+
+  /// Delete the signed-in user's own auth account via GoTrue, using their
+  /// own session token. No service_role key is involved. Returns true
+  /// when the account was deleted. The token is never logged or stored.
+  static Future<bool> deleteMyAuthUser() async {
+    final token = _c.auth.currentSession?.accessToken;
+    if (token == null) {
+      throw StateError('You are not signed in.');
+    }
+    final res = await http.delete(
+      Uri.parse('${SupabaseConfig.url}/auth/v1/user'),
+      headers: {
+        'apikey': SupabaseConfig.anonKey,
+        'Authorization': 'Bearer $token',
+      },
+    );
+    return res.statusCode == 200 || res.statusCode == 204;
+  }
+
+  /// Manager: delete ALL owned app data first (attendance, advances,
+  /// payments, settings, own profile, workers), then the login account.
+  /// Returns 'ok', or 'data-deleted-auth-failed' when the data is gone
+  /// but the login could not be removed (the user stays signed in so a
+  /// retry is possible). If a worker row is still linked to a worker's
+  /// login account, the delete is refused with a clear message before
+  /// the login is touched.
+  static Future<String> deleteManagerAccount() async {
+    final myUid = uid;
+    await _c.from('attendance').delete().eq('owner_id', myUid);
+    await _c.from('advances').delete().eq('owner_id', myUid);
+    await _c.from('payments').delete().eq('owner_id', myUid);
+    await _c.from('app_settings').delete().eq('owner_id', myUid);
+    await _c.from('profiles').delete().eq('id', myUid);
+    try {
+      await _c.from('workers').delete().eq('owner_id', myUid);
+    } catch (_) {
+      // A worker row is still referenced by a worker's profile (their
+      // login account links to it). Those workers must delete their own
+      // accounts first, which removes the reference.
+      throw ArgumentError(
+          'Some workers still have login accounts linked to them. Ask those workers to delete their accounts first, then try again.');
+    }
+    final ok = await deleteMyAuthUser();
+    return ok ? 'ok' : 'data-deleted-auth-failed';
+  }
+
+  /// Worker: delete only the login account. Work records stay with the
+  /// manager. The profiles row cascades with the auth user.
+  static Future<bool> deleteWorkerAccount() async {
+    return deleteMyAuthUser();
+  }
+
   // ---------- Workers ----------
   static Future<List<Worker>> getWorkers({bool activeOnly = false}) async {
     var q = _c.from('workers').select().eq('owner_id', uid);

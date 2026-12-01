@@ -132,6 +132,15 @@ class AppSettings {
       );
 }
 
+/// The signed-in user's own account profile.
+class UserProfile {
+  final String name;
+  final String email;
+  final String role; // 'manager' or 'worker'
+
+  UserProfile({required this.name, required this.email, required this.role});
+}
+
 /// Balance summary for one worker, computed with the CLEAR & RESET rule:
 /// only attendance/advances AFTER the last cleared_through_date count.
 /// Anything on or before the last clear date is already settled and is

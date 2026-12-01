@@ -18,6 +18,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _busy = false;
   bool _showPass = false;
   bool _showConfirm = false;
+  String _selectedRole = 'manager';
   String? _error;
   String? _info;
 
@@ -28,6 +29,12 @@ class _AuthScreenState extends State<AuthScreen> {
     _pass.dispose();
     _confirm.dispose();
     super.dispose();
+  }
+
+  Future<void> _signOutQuietly() async {
+    try {
+      await Supabase.instance.client.auth.signOut();
+    } catch (_) {}
   }
 
   Future<void> _submit() async {
@@ -61,7 +68,7 @@ class _AuthScreenState extends State<AuthScreen> {
         await auth.signUp(
           email: email,
           password: pass,
-          data: {'display_name': name},
+          data: {'display_name': name, 'role': _selectedRole},
         );
         if (auth.currentUser == null) {
           // Email confirmation is required before the first sign-in.
@@ -74,15 +81,102 @@ class _AuthScreenState extends State<AuthScreen> {
           }
           return;
         }
-        await Db.linkWorkerAccount(displayName: name);
+        // Signed in right away: link the account and enforce the role.
+        final role = await Db.linkWorkerAccount(displayName: name);
+        if (_selectedRole == 'worker' && role != 'worker') {
+          await _signOutQuietly();
+          if (mounted) {
+            setState(() => _error =
+                'No worker record found for this email. Ask your manager to add you first.');
+          }
+          return;
+        }
       } else {
         await auth.signInWithPassword(email: email, password: pass);
-        await Db.linkWorkerAccount();
+        // Resolve the ACTUAL role and enforce the selection.
+        final role = await Db.linkWorkerAccount();
+        if (_selectedRole == 'worker' && role != 'worker') {
+          await _signOutQuietly();
+          if (mounted) {
+            setState(() => _error =
+                'This email is not registered as a worker. Ask your manager to add you, or log in as a Manager.');
+          }
+          return;
+        }
+        if (_selectedRole == 'manager' && role == 'worker') {
+          await _signOutQuietly();
+          if (mounted) {
+            setState(() => _error =
+                'This account is a worker account. Select Worker to log in.');
+          }
+          return;
+        }
       }
     } on AuthException catch (e) {
-      setState(() => _error = e.message);
+      final msg = e.message;
+      if (_isSignup && msg.toLowerCase().contains('already registered')) {
+        setState(() => _error =
+            'An account with this email already exists. Please log in instead.');
+      } else {
+        setState(() => _error = msg);
+      }
     } catch (e) {
       setState(() => _error = 'Something went wrong: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _forgotPassword() async {
+    final emailCtrl = TextEditingController(text: _email.text.trim());
+    final email = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Reset password'),
+        content: TextField(
+          controller: emailCtrl,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'Email',
+            border: OutlineInputBorder(),
+            prefixIcon: Icon(Icons.email),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, emailCtrl.text.trim()),
+            child: const Text('Send reset email'),
+          ),
+        ],
+      ),
+    );
+    if (email == null) return;
+    if (email.isEmpty || !email.contains('@')) {
+      setState(() => _error = 'Enter a valid email address.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _info = null;
+    });
+    try {
+      await Supabase.instance.client.auth.resetPasswordForEmail(email);
+      if (mounted) {
+        setState(() => _info =
+            'Password reset email sent. Click the link in the email, then set a new password from Change Password after signing in.');
+      }
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error =
+            'Something went wrong. Please check your connection and try again.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -115,7 +209,27 @@ class _AuthScreenState extends State<AuthScreen> {
                         TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
                 const Text('Attendance + Pay, in one place',
                     style: TextStyle(color: Colors.grey)),
-                const SizedBox(height: 28),
+                const SizedBox(height: 20),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('I am a:',
+                      style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(
+                          value: 'manager', label: Text('Manager')),
+                      ButtonSegment(value: 'worker', label: Text('Worker')),
+                    ],
+                    selected: {_selectedRole},
+                    onSelectionChanged: (s) =>
+                        setState(() => _selectedRole = s.first),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 if (_isSignup) ...[
                   TextField(
                     controller: _name,
@@ -200,6 +314,11 @@ class _AuthScreenState extends State<AuthScreen> {
                       ? 'Already have an account? Log in'
                       : 'Create a new account'),
                 ),
+                if (!_isSignup)
+                  TextButton(
+                    onPressed: _busy ? null : _forgotPassword,
+                    child: const Text('Forgot password?'),
+                  ),
               ],
             ),
           ),

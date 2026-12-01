@@ -26,6 +26,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
   bool _showNew = false;
   bool _showConfirm = false;
   bool _changing = false;
+  bool _deleting = false;
 
   @override
   void initState() {
@@ -119,6 +120,36 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
             'Could not log out. Please check your connection and try again.',
             isError: true);
       }
+    }
+  }
+
+  Future<void> _deleteAccount() async {
+    final yes = await confirmDelete(
+      context,
+      title: 'Delete account?',
+      message:
+          'Your login will be deleted. Your work records stay with your manager.',
+    );
+    if (!yes) return;
+    setState(() => _deleting = true);
+    try {
+      final ok = await Db.deleteWorkerAccount();
+      if (!ok) {
+        if (mounted) {
+          showMessage(context,
+              'Your login could not be removed. Please try again.',
+              isError: true);
+        }
+        return;
+      }
+      // Login removed — sign out; the auth gate shows the login screen.
+      try {
+        await Supabase.instance.client.auth.signOut();
+      } catch (_) {}
+    } catch (e) {
+      if (mounted) showMessage(context, friendlyError(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _deleting = false);
     }
   }
 
@@ -348,6 +379,46 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
                                             child: CircularProgressIndicator(
                                                 strokeWidth: 2))
                                         : const Text('Change Password'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Card(
+                          color: Colors.red.shade50,
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Delete Account',
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.red)),
+                                const SizedBox(height: 4),
+                                const Text(
+                                  'Your login will be deleted. Your work records stay with your manager.',
+                                  style: TextStyle(
+                                      color: Colors.grey, fontSize: 12),
+                                ),
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: FilledButton(
+                                    style: FilledButton.styleFrom(
+                                        backgroundColor: Colors.red),
+                                    onPressed:
+                                        _deleting ? null : _deleteAccount,
+                                    child: _deleting
+                                        ? const SizedBox(
+                                            height: 18,
+                                            width: 18,
+                                            child: CircularProgressIndicator(
+                                                strokeWidth: 2))
+                                        : const Text('Delete My Account'),
                                   ),
                                 ),
                               ],

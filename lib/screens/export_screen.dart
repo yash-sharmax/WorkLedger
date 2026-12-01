@@ -3,10 +3,10 @@
 // per month. Total is the month's gross pay; To Pay is the overall
 // uncleared balance (same figure as the "Remaining" shown on the Report
 // tab); This month's balance is (total − advances − payments made).
-// Web download uses dart:html Blob +
-// AnchorElement — deliberate, this app ships as Flutter web only.
-// ignore: deprecated_member_use, avoid_web_libraries_in_flutter
-import 'dart:html' as html;
+// Report download is platform-conditional (see report_file_saver.dart):
+// web downloads via dart:html Blob + AnchorElement, mobile saves the file
+// and opens the share sheet.
+import 'report_file_saver.dart';
 
 import 'package:excel/excel.dart';
 import 'package:flutter/material.dart';
@@ -323,13 +323,7 @@ class _ExportScreenState extends State<ExportScreen> {
       if (bytes == null) {
         throw StateError('Could not create the file.');
       }
-      final blob = html.Blob([bytes],
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      final url = html.Url.createObjectUrlFromBlob(blob);
-      html.AnchorElement(href: url)
-        ..setAttribute('download', _fileName(months))
-        ..click();
-      html.Url.revokeObjectUrl(url);
+      await saveReportFile(bytes, _fileName(months));
       if (mounted) showMessage(context, 'Report downloaded');
     } catch (e) {
       if (mounted) showMessage(context, friendlyError(e), isError: true);

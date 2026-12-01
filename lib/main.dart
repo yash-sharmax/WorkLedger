@@ -128,7 +128,18 @@ class _RoleGateState extends State<RoleGate> {
     }
     if (_error != null) {
       return Scaffold(
-          body: ErrorView(message: _error!, onRetry: _resolve));
+          body: ErrorView(
+        message: _error!,
+        onRetry: _resolve,
+        // The session may be dead (e.g. the account was deleted
+        // elsewhere), so retrying can never succeed — offer a way
+        // back to the login screen.
+        onSignOut: () async {
+          try {
+            await Supabase.instance.client.auth.signOut();
+          } catch (_) {}
+        },
+      ));
     }
     if (_role == 'worker') return const WorkerHomeScreen();
     return const HomeShell();

@@ -24,11 +24,19 @@ class Centered extends StatelessWidget {
   }
 }
 
-/// Full-screen error state with a retry button.
+/// Full-screen error state with a retry button, and optionally a
+/// "Sign out" button (used where the session itself may be dead and
+/// retrying can never succeed, e.g. the role gate after an account
+/// was deleted elsewhere).
 class ErrorView extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
-  const ErrorView({super.key, required this.message, required this.onRetry});
+  final VoidCallback? onSignOut;
+  const ErrorView(
+      {super.key,
+      required this.message,
+      required this.onRetry,
+      this.onSignOut});
 
   @override
   Widget build(BuildContext context) {
@@ -42,15 +50,43 @@ class ErrorView extends StatelessWidget {
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FilledButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Retry'),
+                ),
+                if (onSignOut != null) ...[
+                  const SizedBox(width: 12),
+                  OutlinedButton.icon(
+                    onPressed: onSignOut,
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Sign out'),
+                  ),
+                ],
+              ],
             ),
           ],
         ),
       ),
     );
+  }
+}
+
+/// Holds one message across a sign-out rebuild. Signing out fires the
+/// auth-state stream, which rebuilds the login screen fresh — any error
+/// set on the old login state is lost. Setting [pending] before signing
+/// out and reading it in the new login screen's initState (via [take])
+/// makes the message survive. Used for wrong-role rejections and for
+/// the "login could not be removed" note after account deletion.
+class AuthNotice {
+  static String? pending;
+  static String? take() {
+    final m = pending;
+    pending = null;
+    return m;
   }
 }
 

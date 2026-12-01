@@ -123,17 +123,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!yes) return;
     setState(() => _deleting = true);
     try {
-      final result = await Db.deleteManagerAccount();
-      if (result == 'data-deleted-auth-failed') {
-        if (mounted) {
-          showMessage(
-              context,
-              'Your data was deleted but your login could not be removed. Please try again.',
-              isError: true);
-        }
-        return;
-      }
-      // Login removed — sign out; the auth gate shows the login screen.
+      await Db.deleteManagerAccount();
+      // All data is deleted. The login itself cannot be removed from
+      // the app (this project's GoTrue refuses self-delete), so the
+      // note survives the sign-out rebuild and shows on the login
+      // screen — an admin must remove the login in the dashboard.
+      AuthNotice.pending =
+          'All your data was deleted. Your login can only be removed by an admin — please ask them to delete it from the Supabase dashboard.';
       try {
         await Supabase.instance.client.auth.signOut();
       } catch (_) {}

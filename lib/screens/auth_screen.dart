@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data_service.dart';
+import '../widgets.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -21,6 +22,14 @@ class _AuthScreenState extends State<AuthScreen> {
   String _selectedRole = 'manager';
   String? _error;
   String? _info;
+
+  @override
+  void initState() {
+    super.initState();
+    // A message set before a sign-out (e.g. a wrong-role rejection, or
+    // the account-deletion note) survives the auth-state rebuild here.
+    _error = AuthNotice.take();
+  }
 
   @override
   void dispose() {
@@ -84,6 +93,10 @@ class _AuthScreenState extends State<AuthScreen> {
         // Signed in right away: link the account and enforce the role.
         final role = await Db.linkWorkerAccount(displayName: name);
         if (_selectedRole == 'worker' && role != 'worker') {
+          // Set the notice BEFORE signing out: sign-out rebuilds the
+          // login screen fresh, so an error set on this state is lost.
+          AuthNotice.pending =
+              'No worker record found for this email. Ask your manager to add you first.';
           await _signOutQuietly();
           if (mounted) {
             setState(() => _error =
@@ -96,6 +109,10 @@ class _AuthScreenState extends State<AuthScreen> {
         // Resolve the ACTUAL role and enforce the selection.
         final role = await Db.linkWorkerAccount();
         if (_selectedRole == 'worker' && role != 'worker') {
+          // Set the notice BEFORE signing out: sign-out rebuilds the
+          // login screen fresh, so an error set on this state is lost.
+          AuthNotice.pending =
+              'This email is not registered as a worker. Ask your manager to add you, or log in as a Manager.';
           await _signOutQuietly();
           if (mounted) {
             setState(() => _error =
@@ -104,6 +121,10 @@ class _AuthScreenState extends State<AuthScreen> {
           return;
         }
         if (_selectedRole == 'manager' && role == 'worker') {
+          // Set the notice BEFORE signing out: sign-out rebuilds the
+          // login screen fresh, so an error set on this state is lost.
+          AuthNotice.pending =
+              'This account is a worker account. Select Worker to log in.';
           await _signOutQuietly();
           if (mounted) {
             setState(() => _error =

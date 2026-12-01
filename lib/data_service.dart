@@ -178,55 +178,56 @@ class Db {
     return UserProfile(name: name, email: email, role: role);
   }
 
-  /// Delete the signed-in user's own auth account via GoTrue, using their
-  /// own session token. No service_role key is involved. Returns true
-  /// when the account was deleted. The token is never logged or stored.
-  static Future<bool> deleteMyAuthUser() async {
-    final token = _c.auth.currentSession?.accessToken;
-    if (token == null) {
-      throw StateError('You are not signed in.');
-    }
-    final res = await http.delete(
-      Uri.parse('${SupabaseConfig.url}/auth/v1/user'),
-      headers: {
-        'apikey': SupabaseConfig.anonKey,
-        'Authorization': 'Bearer $token',
-      },
-    );
-    return res.statusCode == 200 || res.statusCode == 204;
-  }
-
-  /// Manager: delete ALL owned app data first (attendance, advances,
-  /// payments, settings, own profile, workers), then the login account.
-  /// Returns 'ok', or 'data-deleted-auth-failed' when the data is gone
-  /// but the login could not be removed (the user stays signed in so a
-  /// retry is possible). If a worker row is still linked to a worker's
-  /// login account, the delete is refused with a clear message before
-  /// the login is touched.
-  static Future<String> deleteManagerAccount() async {
+  /// Manager: delete ALL owned app data. The login account itself
+  /// CANNOT be removed from the app: this project's GoTrue refuses
+  /// self-delete (DELETE /auth/v1/user answers 405, Allow: GET, PUT),
+  /// so only an admin can remove the login in the Supabase dashboard.
+  /// The caller signs the user out and tells them that.
+  ///
+  /// Linked logins are checked FIRST: if any of this manager's workers
+  /// still has a login account linked to it, NOTHING is deleted and the
+  /// refusal is thrown. The workers delete runs before the other data
+  /// deletes, so a linked login (enforced by the profiles.worker_id
+  /// foreign key) refuses the whole operation before any data is lost.
+  static Future<void> deleteManagerAccount() async {
     final myUid = uid;
+    // 1. Best-effort check: any worker profile linked to one of my
+    // workers? (Profiles RLS is owner-only, so this may return nothing
+    // even when links exist — the workers delete below is the real
+    // enforcement.)
+    final myWorkers =
+        await _c.from('workers').select('id').eq('owner_id', myUid);
+    final ids = (myWorkers as List)
+        .map((e) => (e as Map)['id'] as String)
+        .toList();
+    if (ids.isNotEmpty) {
+      final List linked = await _c
+          .from('profiles')
+          .select('id')
+          .inFilter('worker_id', ids)
+          .limit(1);
+      if (linked.isNotEmpty) {
+        throw ArgumentError(
+            'Some workers still have login accounts linked to them. Ask those workers to delete their accounts first, then try again.');
+      }
+    }
+    // 2. Delete the workers FIRST. A linked login refuses this delete
+    // (foreign key), and nothing else has been touched yet.
+    try {
+      await _c.from('workers').delete().eq('owner_id', myUid);
+    } on PostgrestException catch (e) {
+      if (e.code == '23503') {
+        throw ArgumentError(
+            'Some workers still have login accounts linked to them. Ask those workers to delete their accounts first, then try again.');
+      }
+      rethrow;
+    }
+    // 3. Now delete the rest of the owned data.
     await _c.from('attendance').delete().eq('owner_id', myUid);
     await _c.from('advances').delete().eq('owner_id', myUid);
     await _c.from('payments').delete().eq('owner_id', myUid);
     await _c.from('app_settings').delete().eq('owner_id', myUid);
     await _c.from('profiles').delete().eq('id', myUid);
-    try {
-      await _c.from('workers').delete().eq('owner_id', myUid);
-    } catch (_) {
-      // A worker row is still referenced by a worker's profile (their
-      // login account links to it). Those workers must delete their own
-      // accounts first, which removes the reference.
-      throw ArgumentError(
-          'Some workers still have login accounts linked to them. Ask those workers to delete their accounts first, then try again.');
-    }
-    final ok = await deleteMyAuthUser();
-    return ok ? 'ok' : 'data-deleted-auth-failed';
-  }
-
-  /// Worker: delete only the login account. Work records stay with the
-  /// manager. The profiles row cascades with the auth user.
-  static Future<bool> deleteWorkerAccount() async {
-    return deleteMyAuthUser();
   }
 
   // ---------- Workers ----------

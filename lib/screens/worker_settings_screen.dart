@@ -19,7 +19,6 @@ class _WorkerSettingsScreenState extends State<WorkerSettingsScreen> {
   bool _showNew = false;
   bool _showConfirm = false;
   bool _changing = false;
-  bool _deleting = false;
 
   @override
   void dispose() {
@@ -67,29 +66,18 @@ class _WorkerSettingsScreenState extends State<WorkerSettingsScreen> {
       context,
       title: 'Delete account?',
       message:
-          'Your login will be deleted. Your work records stay with your manager.',
+          'Your login can only be removed by your manager or an admin. Your work records stay with your manager.',
     );
     if (!yes) return;
-    setState(() => _deleting = true);
+    // Self-delete is not supported by this project's GoTrue
+    // (DELETE /auth/v1/user answers 405), so the login cannot be
+    // removed from the app. Sign out and show the note on the login
+    // screen; the work record stays with the manager.
+    AuthNotice.pending =
+        'Your login can only be removed by your manager or an admin. Your work records stay with your manager.';
     try {
-      final ok = await Db.deleteWorkerAccount();
-      if (!ok) {
-        if (mounted) {
-          showMessage(context,
-              'Your login could not be removed. Please try again.',
-              isError: true);
-        }
-        return;
-      }
-      // Login removed — sign out; the auth gate shows the login screen.
-      try {
-        await Supabase.instance.client.auth.signOut();
-      } catch (_) {}
-    } catch (e) {
-      if (mounted) showMessage(context, friendlyError(e), isError: true);
-    } finally {
-      if (mounted) setState(() => _deleting = false);
-    }
+      await Supabase.instance.client.auth.signOut();
+    } catch (_) {}
   }
 
   @override
@@ -197,7 +185,7 @@ class _WorkerSettingsScreenState extends State<WorkerSettingsScreen> {
                             color: Colors.red)),
                     const SizedBox(height: 4),
                     const Text(
-                      'Your login will be deleted. Your work records stay with your manager.',
+                      'Your login can only be removed by your manager or an admin. Your work records stay with your manager.',
                       style: TextStyle(color: Colors.grey, fontSize: 12),
                     ),
                     const SizedBox(height: 12),
@@ -206,14 +194,8 @@ class _WorkerSettingsScreenState extends State<WorkerSettingsScreen> {
                       child: FilledButton(
                         style: FilledButton.styleFrom(
                             backgroundColor: Colors.red),
-                        onPressed: _deleting ? null : _deleteAccount,
-                        child: _deleting
-                            ? const SizedBox(
-                                height: 18,
-                                width: 18,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2))
-                            : const Text('Delete My Account'),
+                        onPressed: _deleteAccount,
+                        child: const Text('Delete My Account'),
                       ),
                     ),
                   ],

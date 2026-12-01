@@ -78,6 +78,14 @@ class _WorkerSettingsScreenState extends State<WorkerSettingsScreen> {
     try {
       await Supabase.instance.client.auth.signOut();
     } catch (_) {}
+    if (mounted) {
+      // Back to the login screen at once (AuthGate is the first
+      // route; it rebuilds to the login screen and picks up the
+      // notice). NOTE: do NOT pushAndRemoveUntil a bare AuthScreen
+      // here — that would pop the AuthGate home route, and all
+      // post-sign-in navigation depends on it.
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
   }
 
   @override

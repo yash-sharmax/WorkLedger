@@ -92,6 +92,27 @@ class Db {
         if (row != null) {
           role = 'worker';
           workerId = (row as Map)['id'] as String;
+          // Backfill the auth user id on the worker row when it is
+          // missing (workers created before the auth_user_id column
+          // existed). A separate query, so a missing column can never
+          // break role resolution — and best effort: RLS may deny a
+          // worker updating their own row, which is fine, the
+          // creation-time capture and the migration backfill are the
+          // reliable paths.
+          try {
+            final authRow = await _c
+                .from('workers')
+                .select('auth_user_id')
+                .eq('id', workerId)
+                .maybeSingle();
+            final existing =
+                (authRow as Map?)?['auth_user_id'] as String?;
+            if (existing == null || existing.isEmpty) {
+              await _c.from('workers').update(
+                {'auth_user_id': user.id},
+              ).eq('id', workerId);
+            }
+          } catch (_) {}
         }
       } catch (_) {
         // Lookup failed (e.g. migration not run yet) — fall through as a
@@ -186,30 +207,53 @@ class Db {
   ///
   /// Linked logins are checked FIRST: if any of this manager's workers
   /// still has a login account linked to it, NOTHING is deleted and the
-  /// refusal is thrown. The workers delete runs before the other data
-  /// deletes, so a linked login (enforced by the profiles.worker_id
-  /// foreign key) refuses the whole operation before any data is lost.
+  /// refusal is thrown. The reliable signal is workers.auth_user_id
+  /// (stored at worker creation, so it catches logins even for workers
+  /// who never signed in — their profiles row only exists after the
+  /// first sign-in). The old profiles check runs as a fallback (e.g.
+  /// when the auth_user_id migration has not run yet). The workers
+  /// delete runs before the other data deletes, so a linked login
+  /// (enforced by the profiles.worker_id foreign key) refuses the
+  /// whole operation before any data is lost.
   static Future<void> deleteManagerAccount() async {
     final myUid = uid;
-    // 1. Best-effort check: any worker profile linked to one of my
-    // workers? (Profiles RLS is owner-only, so this may return nothing
-    // even when links exist — the workers delete below is the real
-    // enforcement.)
-    final myWorkers =
-        await _c.from('workers').select('id').eq('owner_id', myUid);
-    final ids = (myWorkers as List)
-        .map((e) => (e as Map)['id'] as String)
-        .toList();
-    if (ids.isNotEmpty) {
+    const refusal =
+        'Some workers still have login accounts linked to them. Ask those workers to delete their accounts first, then try again.';
+    // 1. Reliable check: any of my workers still has a linked login?
+    bool hasLinked = false;
+    try {
       final List linked = await _c
-          .from('profiles')
+          .from('workers')
           .select('id')
-          .inFilter('worker_id', ids)
+          .eq('owner_id', myUid)
+          .not('auth_user_id', 'is', null)
           .limit(1);
-      if (linked.isNotEmpty) {
-        throw ArgumentError(
-            'Some workers still have login accounts linked to them. Ask those workers to delete their accounts first, then try again.');
+      hasLinked = linked.isNotEmpty;
+    } catch (_) {
+      // Column not present yet (migration not run) — fall through to
+      // the profiles check below.
+    }
+    if (!hasLinked) {
+      // Fallback check: any worker profile linked to one of my
+      // workers? (Profiles RLS is owner-only, so this may return
+      // nothing even when links exist — the workers delete below is
+      // the real enforcement.)
+      final myWorkers =
+          await _c.from('workers').select('id').eq('owner_id', myUid);
+      final ids = (myWorkers as List)
+          .map((e) => (e as Map)['id'] as String)
+          .toList();
+      if (ids.isNotEmpty) {
+        final List linked = await _c
+            .from('profiles')
+            .select('id')
+            .inFilter('worker_id', ids)
+            .limit(1);
+        hasLinked = linked.isNotEmpty;
       }
+    }
+    if (hasLinked) {
+      throw ArgumentError(refusal);
     }
     // 2. Delete the workers FIRST. A linked login refuses this delete
     // (foreign key), and nothing else has been touched yet.
@@ -217,8 +261,7 @@ class Db {
       await _c.from('workers').delete().eq('owner_id', myUid);
     } on PostgrestException catch (e) {
       if (e.code == '23503') {
-        throw ArgumentError(
-            'Some workers still have login accounts linked to them. Ask those workers to delete their accounts first, then try again.');
+        throw ArgumentError(refusal);
       }
       rethrow;
     }
@@ -308,8 +351,24 @@ class Db {
         }),
       );
       if (res.statusCode == 200 || res.statusCode == 201) {
-        // Account created. Any session in the response is ignored on
-        // purpose — the manager stays signed in as the manager.
+        // Account created. Capture the new auth user id on the worker
+        // row — the manager-delete refusal needs this signal even for
+        // workers who never sign in (their profiles row only exists
+        // after the first sign-in). Any session in the response is
+        // ignored on purpose — the manager stays signed in as the
+        // manager. Best effort: the column may not exist yet if the
+        // migration has not run — the worker and login are still
+        // created.
+        try {
+          final body = jsonDecode(res.body) as Map<String, dynamic>;
+          final userObj = body['user'] as Map<String, dynamic>?;
+          final authUserId = userObj?['id'] as String?;
+          if (authUserId != null && authUserId.isNotEmpty) {
+            await _c.from('workers').update(
+              {'auth_user_id': authUserId},
+            ).eq('id', worker.id);
+          }
+        } catch (_) {}
       } else if (res.statusCode == 429) {
         authError =
             'Email limit reached. The login account was not created yet — the worker can sign up later with this email and the joining date as the password.';

@@ -10,6 +10,10 @@ class Worker {
   final String? email;
   final String? mobile;
   final DateTime? joiningDate;
+  // The auth user id of this worker's login account. Set at creation
+  // time; null for workers created before the column existed (until
+  // the migration backfills it or the worker signs in once).
+  final String? authUserId;
 
   Worker({
     required this.id,
@@ -21,6 +25,7 @@ class Worker {
     this.email,
     this.mobile,
     this.joiningDate,
+    this.authUserId,
   });
 
   factory Worker.fromMap(Map<String, dynamic> m) => Worker(
@@ -35,6 +40,7 @@ class Worker {
         joiningDate: m['joining_date'] == null
             ? null
             : DateTime.parse(m['joining_date'] as String),
+        authUserId: m['auth_user_id'] as String?,
       );
 
   /// Hourly rate = daily rate / shift hours.

@@ -227,6 +227,11 @@ Future<bool> showWorkerForm(BuildContext context, {Worker? worker}) async {
   Uint8List? photoBytes;
   String? photoName;
   bool photoRemoved = false;
+  // Optional document (new worker only): same pattern as the photo —
+  // picked here, uploaded only after the worker exists.
+  Uint8List? docBytes;
+  String? docName;
+  String docType = 'aadhaar';
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => StatefulBuilder(
@@ -386,6 +391,73 @@ Future<bool> showWorkerForm(BuildContext context, {Worker? worker}) async {
                     return null;
                   },
                 ),
+                if (worker == null) ...[
+                  const SizedBox(height: 16),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Add document (optional)',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'For example an Aadhaar card, so a worker cannot disappear with an advance. You can add more later from the worker\'s profile.',
+                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    initialValue: docType,
+                    decoration: const InputDecoration(
+                      labelText: 'Document type',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                          value: 'aadhaar', child: Text('Aadhaar Card')),
+                      DropdownMenuItem(
+                          value: 'pan', child: Text('PAN Card')),
+                      DropdownMenuItem(
+                          value: 'other', child: Text('Other')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setDialog(() => docType = v);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.attach_file),
+                          label: Text(docName ?? 'Choose file (photo or PDF)'),
+                          onPressed: () async {
+                            final picked = await pickFileBytes(
+                              extensions: const [
+                                'jpg',
+                                'jpeg',
+                                'png',
+                                'pdf'
+                              ],
+                            );
+                            if (picked == null) return;
+                            setDialog(() {
+                              docName = picked.$1;
+                              docBytes = picked.$2;
+                            });
+                          },
+                        ),
+                      ),
+                      if (docBytes != null)
+                        TextButton(
+                          onPressed: () => setDialog(() {
+                            docBytes = null;
+                            docName = null;
+                          }),
+                          child: const Text('Remove',
+                              style: TextStyle(color: Colors.red)),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -462,6 +534,30 @@ Future<bool> showWorkerForm(BuildContext context, {Worker? worker}) async {
           showMessage(
             context,
             'Worker saved, but the photo could not be uploaded: ${friendlyError(e)}',
+            isError: true,
+          );
+        }
+      }
+    }
+    // Optional document (new worker only): uploaded only after the
+    // worker exists, so a failed upload never blocks creating the
+    // worker. More documents can be added later from the profile.
+    if (worker == null && docBytes != null) {
+      try {
+        final url = await CloudinaryService.uploadDocument(
+          bytes: docBytes!,
+          fileName: docName ?? 'document.pdf',
+        );
+        await Db.addWorkerDocument(
+          workerId: savedWorker.id,
+          docType: docType,
+          fileUrl: url,
+        );
+      } catch (e) {
+        if (context.mounted) {
+          showMessage(
+            context,
+            'Worker saved, but the document could not be uploaded: ${friendlyError(e)}',
             isError: true,
           );
         }

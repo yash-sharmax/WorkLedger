@@ -101,6 +101,14 @@ CREATE TABLE IF NOT EXISTS public.worker_documents (
 
 ALTER TABLE public.worker_documents ENABLE ROW LEVEL SECURITY;
 
+-- Raw-SQL tables get NO privileges by default: without these GRANTs
+-- PostgREST answers every worker_documents query with 42501
+-- ("permission denied for table worker_documents") and the worker
+-- profile screen cannot load at all. The RLS policies above still
+-- decide WHICH rows each user may see.
+GRANT SELECT, INSERT, UPDATE, DELETE
+  ON public.worker_documents TO anon, authenticated;
+
 -- The managing manager can see, add and remove their workers' documents.
 DROP POLICY IF EXISTS "managers manage own workers documents"
   ON public.worker_documents;
@@ -139,3 +147,42 @@ ALTER TABLE public.profiles
 --    without a photo works exactly the same.
 ALTER TABLE public.workers
   ADD COLUMN IF NOT EXISTS photo_url text;
+
+-- 7. Delete a worker and all of their records in one step.
+--    Deleting a worker row directly is refused by the
+--    profiles.worker_id foreign key (no cascade) once the worker has
+--    signed in — their profiles row links to the worker row, and the
+--    manager cannot delete another user's profiles row through RLS
+--    (live test #5: worker delete failed 3x; the manager "delete
+--    anyway" path failed with the linked-logins refusal for the same
+--    reason). This SECURITY DEFINER function checks the caller owns
+--    the worker, then removes the documents, attendance, advances,
+--    payments and profiles link before the worker row itself. The
+--    worker's GoTrue login itself is NOT removed (only an admin can
+--    remove logins in the dashboard); it is left with no data.
+CREATE OR REPLACE FUNCTION public.delete_worker(p_worker_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_owner uuid;
+BEGIN
+  SELECT owner_id INTO v_owner FROM public.workers WHERE id = p_worker_id;
+  IF v_owner IS NULL THEN
+    RETURN;
+  END IF;
+  IF v_owner <> auth.uid() THEN
+    RAISE EXCEPTION 'not authorized';
+  END IF;
+  DELETE FROM public.worker_documents WHERE worker_id = p_worker_id;
+  DELETE FROM public.attendance WHERE worker_id = p_worker_id;
+  DELETE FROM public.advances WHERE worker_id = p_worker_id;
+  DELETE FROM public.payments WHERE worker_id = p_worker_id;
+  DELETE FROM public.profiles WHERE worker_id = p_worker_id;
+  DELETE FROM public.workers WHERE id = p_worker_id;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.delete_worker(uuid) TO authenticated;

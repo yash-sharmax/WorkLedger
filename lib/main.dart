@@ -185,9 +185,17 @@ class _HomeShellState extends State<HomeShell> {
           IconButton(
             icon: const Icon(Icons.person),
             tooltip: 'My Profile',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const ProfileScreen()),
-            ),
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ProfileScreen()),
+              );
+              // The manager may have renamed themself: reload the
+              // Dashboard so the greeting shows the new name at once
+              // instead of keeping the old one until a full reload.
+              if (mounted) {
+                setState(() => _refreshTokens[0]++);
+              }
+            },
           ),
           IconButton(
             icon: const Icon(Icons.settings),

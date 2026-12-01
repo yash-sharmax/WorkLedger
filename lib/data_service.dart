@@ -379,10 +379,20 @@ class Db {
         throw ArgumentError(refusal);
       }
     }
-    // 2. Delete the workers FIRST. A linked login refuses this delete
-    // (foreign key), and nothing else has been touched yet.
+    // 2. Delete the workers FIRST, one by one through deleteWorker:
+    // each removes its own records and the profiles link left by a
+    // sign-in. (A bulk workers delete cannot do this: the profiles
+    // foreign key refuses it, and the manager cannot delete another
+    // user's profiles row through RLS — live test #5: the "delete
+    // anyway" path failed with the linked-logins refusal for exactly
+    // this reason.) A linked login refuses this delete (foreign key),
+    // and nothing else has been touched yet.
     try {
-      await _c.from('workers').delete().eq('owner_id', myUid);
+      final myWorkerRows =
+          await _c.from('workers').select('id').eq('owner_id', myUid);
+      for (final row in (myWorkerRows as List)) {
+        await deleteWorkerById((row as Map)['id'] as String);
+      }
     } on PostgrestException catch (e) {
       if (e.code == '23503') {
         throw ArgumentError(refusal);
@@ -610,8 +620,21 @@ class Db {
         .update({'photo_url': photoUrl}).eq('id', w.id);
   }
 
+  /// Delete a worker and ALL of their records (attendance, advances,
+  /// payments, documents) plus the profiles link created when they
+  /// signed in. Runs as the SECURITY DEFINER function delete_worker:
+  /// the manager cannot delete another user's profiles row through
+  /// RLS, and its foreign key (profiles.worker_id, no cascade) would
+  /// otherwise refuse the worker delete — live test #5: worker delete
+  /// failed 3x once the worker had signed in. The worker's GoTrue
+  /// login itself is NOT removed — an admin removes it in the
+  /// dashboard; it is left with no data.
   static Future<void> deleteWorker(Worker w) async {
-    await _c.from('workers').delete().eq('id', w.id);
+    await deleteWorkerById(w.id);
+  }
+
+  static Future<void> deleteWorkerById(String workerId) async {
+    await _c.rpc('delete_worker', params: {'p_worker_id': workerId});
   }
 
   // ---------- Worker documents (Cloudinary URLs) ----------

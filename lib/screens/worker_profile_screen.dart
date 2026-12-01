@@ -30,6 +30,11 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
   bool _loading = true;
   bool _busy = false;
   String? _error;
+  // Documents load independently: if they fail (e.g. a missing table
+  // permission), the rest of the profile still shows and this flag
+  // drives a small warning under Documents instead of the whole
+  // screen failing.
+  bool _docsError = false;
 
   @override
   void initState() {
@@ -42,6 +47,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _docsError = false;
     });
     try {
       final fresh = await Db.getWorkerById(_worker.id);
@@ -49,13 +55,22 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
       final balance = await Db.getBalance(w);
       final now = DateTime.now();
       final stats = await Db.getWorkerStats(w, now.year, now.month);
-      final docs = await Db.getWorkerDocuments(w.id);
+      // Documents are optional: load them on their own so a failure
+      // here never hides the worker's details, balance and stats.
+      List<WorkerDocument> docs = [];
+      bool docsError = false;
+      try {
+        docs = await Db.getWorkerDocuments(w.id);
+      } catch (_) {
+        docsError = true;
+      }
       if (mounted) {
         setState(() {
           _worker = w;
           _balance = balance;
           _stats = stats;
           _docs = docs;
+          _docsError = docsError;
           _loading = false;
         });
       }
@@ -397,7 +412,28 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                                       color: Colors.grey, fontSize: 12),
                                 ),
                                 const SizedBox(height: 8),
-                                if (_docs.isEmpty)
+                                if (_docsError)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 8),
+                                    child: Row(
+                                      children: [
+                                        const Expanded(
+                                          child: Text(
+                                            'Could not load documents. The worker details above are unaffected.',
+                                            style: TextStyle(
+                                                color: Colors.orange),
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed:
+                                              _busy ? null : _load,
+                                          child: const Text('Retry'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                if (_docs.isEmpty && !_docsError)
                                   const Padding(
                                     padding: EdgeInsets.symmetric(vertical: 8),
                                     child: Text(

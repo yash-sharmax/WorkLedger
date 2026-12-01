@@ -28,6 +28,9 @@ class _HajiriScreenState extends State<HajiriScreen> {
   bool _loading = true;
   bool _saving = false;
   String? _error;
+  // Bumps on every load; a load whose generation is stale drops its
+  // results instead of overwriting a newer date's state.
+  int _loadGen = 0;
 
   @override
   void initState() {
@@ -41,14 +44,20 @@ class _HajiriScreenState extends State<HajiriScreen> {
     if (widget.refreshToken != oldWidget.refreshToken) _load();
   }
 
-  Future<void> _load() async {
+  /// Loads one date's attendance. [forDate] is the date to load (the
+  /// current [_date] by default). A load that is overtaken by a newer
+  /// one (e.g. a quick date switch) drops its results instead of
+  /// overwriting the newer date's state.
+  Future<void> _load([DateTime? forDate]) async {
+    final target = forDate ?? _date;
+    final gen = ++_loadGen;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final workers = await Db.getWorkers(activeOnly: true);
-      final saved = await Db.getAttendanceForDate(_date);
+      final saved = await Db.getAttendanceForDate(target);
       final hours = <String, double>{};
       final marks = <String, String>{};
       final otHours = <String, double>{};
@@ -65,26 +74,28 @@ class _HajiriScreenState extends State<HajiriScreen> {
           otHours[w.id] = row?.otHours ?? 0;
         }
       }
-      if (mounted) {
-        setState(() {
-          _workers = workers;
-          _saved = saved;
-          _hours = hours;
-          _marks = marks;
-          _otHours = otHours;
-        });
-      }
+      // A newer load started while this one was in flight: drop these
+      // results so they can never land on the wrong date.
+      if (!mounted || gen != _loadGen) return;
+      setState(() {
+        _workers = workers;
+        _saved = saved;
+        _hours = hours;
+        _marks = marks;
+        _otHours = otHours;
+      });
     } catch (_) {
-      if (mounted) {
+      if (mounted && gen == _loadGen) {
         setState(() => _error =
             'Could not load attendance. Please check your connection and try again.');
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && gen == _loadGen) setState(() => _loading = false);
     }
   }
 
   Future<void> _pickDate() async {
+    if (_saving) return;
     final d = await showDatePicker(
       context: context,
       initialDate: _date,
@@ -93,7 +104,7 @@ class _HajiriScreenState extends State<HajiriScreen> {
     );
     if (d != null) {
       setState(() => _date = d);
-      await _load();
+      await _load(_date);
     }
   }
 
@@ -112,20 +123,32 @@ class _HajiriScreenState extends State<HajiriScreen> {
   }
 
   Future<void> _save() async {
+    // Snapshot the date AND the on-screen state up front. The save
+    // loop awaits a network call per worker, and the old code read the
+    // live _date / _hours inside the loop — so a date switch mid-save
+    // wrote the previous date's hours to the NEW date (live test #7:
+    // 1 Dec 8.0h landed on 2 Dec, then zeroing 2 Dec deleted it and
+    // 1 Dec was lost). Everything below uses only these snapshots.
+    final saveDate = _date;
+    final hours = Map<String, double>.of(_hours);
+    final marks = Map<String, String>.of(_marks);
+    final otHours = Map<String, double>.of(_otHours);
+    final saved = Map<String, AttendanceRow>.of(_saved);
+    final workers = List<Worker>.of(_workers);
     setState(() => _saving = true);
     try {
-      for (final w in _workers) {
+      for (final w in workers) {
         if (w.isMonthly) {
-          final mark = _marks[w.id] ?? 'absent';
-          final ot = _otHours[w.id] ?? 0;
-          final oldRow = _saved[w.id];
+          final mark = marks[w.id] ?? 'absent';
+          final ot = otHours[w.id] ?? 0;
+          final oldRow = saved[w.id];
           final oldMark = oldRow?.dayType ??
               ((oldRow?.hours ?? 0) > 0 ? 'full' : 'absent');
           final oldOt = oldRow?.otHours ?? 0;
           if (mark != oldMark || ot != oldOt) {
             await Db.saveAttendance(
               w.id,
-              _date,
+              saveDate,
               0,
               dayType: mark,
               otHours: ot,
@@ -134,15 +157,17 @@ class _HajiriScreenState extends State<HajiriScreen> {
           }
           continue;
         }
-        final h = _hours[w.id] ?? 0;
-        final old = _saved[w.id]?.hours ?? 0;
+        final h = hours[w.id] ?? 0;
+        final old = saved[w.id]?.hours ?? 0;
         if (h != old) {
-          await Db.saveAttendance(w.id, _date, h);
+          await Db.saveAttendance(w.id, saveDate, h);
         }
       }
       if (mounted) {
         showMessage(context, 'Attendance saved');
       }
+      // Reload the CURRENT date (the save itself already went to
+      // saveDate, even if the date changed after it started).
       await _load();
     } catch (e) {
       if (mounted) {
@@ -165,15 +190,18 @@ class _HajiriScreenState extends State<HajiriScreen> {
               children: [
                 IconButton(
                   icon: const Icon(Icons.chevron_left),
-                  onPressed: () async {
-                    setState(() =>
-                        _date = _date.subtract(const Duration(days: 1)));
-                    await _load();
-                  },
+                  // No date switching while a save is in flight.
+                  onPressed: _saving
+                      ? null
+                      : () async {
+                          setState(() => _date =
+                              _date.subtract(const Duration(days: 1)));
+                          await _load(_date);
+                        },
                 ),
                 Expanded(
                   child: InkWell(
-                    onTap: _pickDate,
+                    onTap: _saving ? null : _pickDate,
                     child: Column(
                       children: [
                         Text(fmtDate(_date),
@@ -187,11 +215,14 @@ class _HajiriScreenState extends State<HajiriScreen> {
                 ),
                 IconButton(
                   icon: const Icon(Icons.chevron_right),
-                  onPressed: () async {
-                    setState(
-                        () => _date = _date.add(const Duration(days: 1)));
-                    await _load();
-                  },
+                  // No date switching while a save is in flight.
+                  onPressed: _saving
+                      ? null
+                      : () async {
+                          setState(() =>
+                              _date = _date.add(const Duration(days: 1)));
+                          await _load(_date);
+                        },
                 ),
               ],
             ),
@@ -270,10 +301,12 @@ class _HajiriScreenState extends State<HajiriScreen> {
                                             label: Text('Absent')),
                                       ],
                                       selected: {mark},
-                                      onSelectionChanged: (s) {
-                                        setState(
-                                            () => _marks[w.id] = s.first);
-                                      },
+                                      onSelectionChanged: _saving
+                                          ? null
+                                          : (s) {
+                                              setState(() =>
+                                                  _marks[w.id] = s.first);
+                                            },
                                     ),
                                     const SizedBox(height: 8),
                                     Row(
@@ -284,7 +317,9 @@ class _HajiriScreenState extends State<HajiriScreen> {
                                         IconButton(
                                           icon: const Icon(Icons.remove_circle,
                                               size: 28),
-                                          onPressed: () => _bumpOt(w.id, -0.5),
+                                          onPressed: _saving
+                                              ? null
+                                              : () => _bumpOt(w.id, -0.5),
                                         ),
                                         SizedBox(
                                           width: 56,
@@ -299,7 +334,9 @@ class _HajiriScreenState extends State<HajiriScreen> {
                                         IconButton(
                                           icon: const Icon(Icons.add_circle,
                                               size: 28),
-                                          onPressed: () => _bumpOt(w.id, 0.5),
+                                          onPressed: _saving
+                                              ? null
+                                              : () => _bumpOt(w.id, 0.5),
                                         ),
                                       ],
                                     ),
@@ -311,7 +348,9 @@ class _HajiriScreenState extends State<HajiriScreen> {
                                         IconButton(
                                           icon: const Icon(Icons.remove_circle,
                                               size: 32),
-                                          onPressed: () => _bump(w.id, -0.5),
+                                          onPressed: _saving
+                                              ? null
+                                              : () => _bump(w.id, -0.5),
                                         ),
                                         SizedBox(
                                           width: 90,
@@ -326,7 +365,9 @@ class _HajiriScreenState extends State<HajiriScreen> {
                                         IconButton(
                                           icon: const Icon(Icons.add_circle,
                                               size: 32),
-                                          onPressed: () => _bump(w.id, 0.5),
+                                          onPressed: _saving
+                                              ? null
+                                              : () => _bump(w.id, 0.5),
                                         ),
                                       ],
                                     ),

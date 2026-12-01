@@ -413,8 +413,7 @@ class _ExportScreenState extends State<ExportScreen> {
                             children: _workers
                                 .map((w) => CheckboxListTile(
                                       title: Text(w.name),
-                                      subtitle: Text(
-                                          '${inr(w.dailyRate)} / ${w.shiftHours} hours'),
+                                      subtitle: Text(w.rateSummary),
                                       value:
                                           _selectedWorkers.contains(w.id),
                                       onChanged: (v) {

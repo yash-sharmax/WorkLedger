@@ -1,8 +1,9 @@
 // Download Report (manager only): pick months, workers and columns,
 // preview the first month, then download one .xlsx file with one sheet
-// per month. To Pay is the overall uncleared balance (same figure as the
-// "Remaining" shown on the Report tab); Balance is this month's balance
-// (gross − advances − payments made). Web download uses dart:html Blob +
+// per month. Total is the month's gross pay; To Pay is the overall
+// uncleared balance (same figure as the "Remaining" shown on the Report
+// tab); This month's balance is (total − advances − payments made).
+// Web download uses dart:html Blob +
 // AnchorElement — deliberate, this app ships as Flutter web only.
 // ignore: deprecated_member_use, avoid_web_libraries_in_flutter
 import 'dart:html' as html;
@@ -28,7 +29,8 @@ class _ExportRow {
   final double paid;
   final DateTime? clearDate;
   final double toPay;
-  double get balance => gross - advances - paid;
+  /// This month's balance (total − advances − payments made).
+  double get monthBalance => gross - advances - paid;
   _ExportRow({
     required this.worker,
     required this.dayHours,
@@ -67,12 +69,12 @@ class _ExportScreenState extends State<ExportScreen> {
   final Map<String, DateTime?> _clearDates = {};
 
   bool _colDailyHours = true;
-  bool _colGross = true;
+  bool _colTotal = true;
   bool _colAdvances = true;
   bool _colPayments = true;
   bool _colClearDate = true;
   bool _colToPay = true;
-  bool _colBalance = true;
+  bool _colMonthBalance = true;
   bool _includeTotal = true;
 
   bool _loading = true;
@@ -212,12 +214,12 @@ class _ExportScreenState extends State<ExportScreen> {
     if (_colDailyHours) {
       h.addAll(List.generate(daysInMonth, (i) => '${i + 1}'));
     }
-    if (_colGross) h.add('Gross Pay (₹)');
+    if (_colTotal) h.add('Total (₹)');
     if (_colAdvances) h.add('Advances (₹)');
     if (_colPayments) h.add('Payments Made (₹)');
     if (_colClearDate) h.add('Clear Date');
     if (_colToPay) h.add('To Pay (₹)');
-    if (_colBalance) h.add('Balance (₹)');
+    if (_colMonthBalance) h.add("This month's balance (₹)");
     return h;
   }
 
@@ -230,7 +232,7 @@ class _ExportScreenState extends State<ExportScreen> {
             h == null ? '' : h.toStringAsFixed(1), h));
       }
     }
-    if (_colGross) cells.add(_Cell(inr(r.gross), r.gross));
+    if (_colTotal) cells.add(_Cell(inr(r.gross), r.gross));
     if (_colAdvances) cells.add(_Cell(inr(r.advances), r.advances));
     if (_colPayments) cells.add(_Cell(inr(r.paid), r.paid));
     if (_colClearDate) {
@@ -238,7 +240,9 @@ class _ExportScreenState extends State<ExportScreen> {
           r.clearDate == null ? '' : fmtDate(r.clearDate!)));
     }
     if (_colToPay) cells.add(_Cell(inr(r.toPay), r.toPay));
-    if (_colBalance) cells.add(_Cell(inr(r.balance), r.balance));
+    if (_colMonthBalance) {
+      cells.add(_Cell(inr(r.monthBalance), r.monthBalance));
+    }
     return cells;
   }
 
@@ -414,29 +418,29 @@ class _ExportScreenState extends State<ExportScreen> {
                             title: 'Columns',
                             onSelectAll: () => setState(() {
                               _colDailyHours = true;
-                              _colGross = true;
+                              _colTotal = true;
                               _colAdvances = true;
                               _colPayments = true;
                               _colClearDate = true;
                               _colToPay = true;
-                              _colBalance = true;
+                              _colMonthBalance = true;
                             }),
                             onClearAll: () => setState(() {
                               _colDailyHours = false;
-                              _colGross = false;
+                              _colTotal = false;
                               _colAdvances = false;
                               _colPayments = false;
                               _colClearDate = false;
                               _colToPay = false;
-                              _colBalance = false;
+                              _colMonthBalance = false;
                             }),
                             children: [
                               _colCheck('Daily hours (day 1–31)',
                                   _colDailyHours,
                                   (v) => setState(
                                       () => _colDailyHours = v)),
-                              _colCheck('Gross pay', _colGross,
-                                  (v) => setState(() => _colGross = v)),
+                              _colCheck('Total', _colTotal,
+                                  (v) => setState(() => _colTotal = v)),
                               _colCheck('Advances', _colAdvances,
                                   (v) => setState(() => _colAdvances = v)),
                               _colCheck('Payments made', _colPayments,
@@ -445,8 +449,10 @@ class _ExportScreenState extends State<ExportScreen> {
                                   (v) => setState(() => _colClearDate = v)),
                               _colCheck('To Pay', _colToPay,
                                   (v) => setState(() => _colToPay = v)),
-                              _colCheck('Balance', _colBalance,
-                                  (v) => setState(() => _colBalance = v)),
+                              _colCheck("This month's balance",
+                                  _colMonthBalance,
+                                  (v) => setState(
+                                      () => _colMonthBalance = v)),
                               SwitchListTile(
                                 title: const Text('Include TOTAL row'),
                                 value: _includeTotal,
@@ -543,7 +549,7 @@ class _ExportScreenState extends State<ExportScreen> {
                           ),
                           const SizedBox(height: 12),
                           const Text(
-                            'One file, one sheet per month. To Pay is the overall balance still to be paid after the last clear; Balance is this month\'s balance (gross − advances − payments made).',
+                            'One file, one sheet per month. To Pay is the overall balance still to be paid after the last clear; This month\'s balance is (total − advances − payments made).',
                             style:
                                 TextStyle(color: Colors.grey, fontSize: 12),
                             textAlign: TextAlign.center,

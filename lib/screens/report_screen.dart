@@ -1,5 +1,5 @@
-// Monthly report: per worker — total hours, overtime, gross, advance,
-// payments, balance. Month picker included.
+// Monthly report: per worker — total hours, overtime, total earned,
+// advance, payments, to pay. Month picker included.
 import 'package:flutter/material.dart';
 import '../data_service.dart';
 import '../models.dart';
@@ -117,6 +117,7 @@ class _ReportScreenState extends State<ReportScreen> {
     final totalAdv = _rows.fold<double>(0, (s, r) => s + r.advances);
     final totalPaid = _rows.fold<double>(0, (s, r) => s + r.paid);
     final totalHours = _rows.fold<double>(0, (s, r) => s + r.hours);
+    final totalRemaining = _rows.fold<double>(0, (s, r) => s + r.remaining);
 
     return Column(
       children: [
@@ -191,6 +192,7 @@ class _ReportScreenState extends State<ReportScreen> {
                                   _sum('Total pay (gross)', inr(totalGross)),
                                   _sum('Advances', inr(totalAdv)),
                                   _sum('Payments made', inr(totalPaid)),
+                                  _sum('Total remaining', inr(totalRemaining)),
                                 ],
                               ),
                             ),
@@ -205,6 +207,10 @@ class _ReportScreenState extends State<ReportScreen> {
                               scrollDirection: Axis.horizontal,
                               child: DataTable(
                                 columnSpacing: 12,
+                                // Two-line Total cells need room when a
+                                // worker has overtime.
+                                dataRowMinHeight: 48,
+                                dataRowMaxHeight: 64,
                                 columns: [
                                   const DataColumn(label: Text('Worker')),
                                   ...List.generate(
@@ -220,11 +226,12 @@ class _ReportScreenState extends State<ReportScreen> {
                                   const DataColumn(
                                       label: Text('OT'), numeric: true),
                                   const DataColumn(
-                                      label: Text('Gross'), numeric: true),
+                                      label: Text('Total (₹)'),
+                                      numeric: true),
                                   const DataColumn(
                                       label: Text('Adv'), numeric: true),
                                   const DataColumn(
-                                      label: Text('Balance'), numeric: true),
+                                      label: Text('To Pay'), numeric: true),
                                 ],
                                 rows: _grid
                                     .map((g) => DataRow(cells: [
@@ -245,10 +252,14 @@ class _ReportScreenState extends State<ReportScreen> {
                                               .toStringAsFixed(1))),
                                           DataCell(Text(g.overtimeHours
                                               .toStringAsFixed(1))),
-                                          DataCell(
-                                              Text(inr(g.grossPay))),
+                                          DataCell(_totalCell(g)),
                                           DataCell(
                                               Text(inr(g.advances))),
+                                          // To Pay = overall uncleared
+                                          // balance (MonthlyGridRow.balance
+                                          // comes from Db.getBalance — after
+                                          // the last clear, not this month's
+                                          // balance).
                                           DataCell(
                                               Text(inr(g.balance))),
                                         ]))
@@ -288,8 +299,8 @@ class _ReportScreenState extends State<ReportScreen> {
                           const Padding(
                             padding: EdgeInsets.all(8),
                             child: Text(
-                              "Note: this month's balance = gross − advances − payments. "
-                              'Remaining is the overall balance still to be paid after the last clear.',
+                              "Note: this month's balance = total − advances − payments. "
+                              'To Pay is the overall balance still to be paid after the last clear.',
                               style: TextStyle(
                                   color: Colors.grey, fontSize: 12),
                               textAlign: TextAlign.center,
@@ -299,6 +310,25 @@ class _ReportScreenState extends State<ReportScreen> {
                       ),
                     )),
         ),
+      ],
+    );
+  }
+
+  /// Total earned for the month. Overtime is paid at the same hourly
+  /// rate, so it is already inside the total; when there is overtime
+  /// the second line shows the split (base pay + OT pay), e.g.
+  /// rate ₹400/8h with 2h overtime → "₹400 + ₹100" under ₹500.
+  Widget _totalCell(MonthlyGridRow g) {
+    final otPay = g.overtimeHours * g.worker.hourlyRate;
+    final basePay = g.grossPay - otPay;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(inr(g.grossPay)),
+        if (g.overtimeHours > 0)
+          Text('${inr(basePay)} + ${inr(otPay)}',
+              style: const TextStyle(fontSize: 11, color: Colors.grey)),
       ],
     );
   }

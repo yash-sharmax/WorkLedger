@@ -135,9 +135,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 style: const TextStyle(
                                     fontWeight: FontWeight.bold)),
                             subtitle: Text(
-                              '${b.totalHours.toStringAsFixed(1)} hours'
-                              '  •  OT ${b.overtimeHours.toStringAsFixed(1)} hours'
-                              '  •  Rate ${inr(b.worker.dailyRate)}/${b.worker.shiftHours}h',
+                              b.worker.isMonthly
+                                  ? '${b.fullDays}F ${b.halfDays}H'
+                                      '  •  OT ${b.overtimeHours.toStringAsFixed(1)} hours'
+                                      '  •  ${inr(b.worker.monthlySalary ?? 0)}/month'
+                                  : '${b.totalHours.toStringAsFixed(1)} hours'
+                                      '  •  OT ${b.overtimeHours.toStringAsFixed(1)} hours'
+                                      '  •  Rate ${inr(b.worker.dailyRate)}/${b.worker.shiftHours}h',
                             ),
                             trailing: Column(
                               mainAxisAlignment: MainAxisAlignment.center,

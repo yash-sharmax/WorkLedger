@@ -159,10 +159,18 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
                                     w.joiningDate == null
                                         ? '—'
                                         : fmtDate(w.joiningDate!)),
-                                _line('Daily rate', inr(w.dailyRate)),
-                                _line('Shift hours', '${w.shiftHours} hours'),
-                                _line('Hourly rate',
-                                    '₹${w.hourlyRate.toStringAsFixed(0)}/hour'),
+                                if (w.isMonthly) ...[
+                                  _line('Monthly salary',
+                                      inr(w.monthlySalary ?? 0)),
+                                  _line('Shift hours',
+                                      '${w.shiftHours} hours'),
+                                ] else ...[
+                                  _line('Daily rate', inr(w.dailyRate)),
+                                  _line('Shift hours',
+                                      '${w.shiftHours} hours'),
+                                  _line('Hourly rate',
+                                      '₹${w.hourlyRate.toStringAsFixed(0)}/hour'),
+                                ],
                                 if (!w.isActive)
                                   const Padding(
                                     padding: EdgeInsets.only(top: 8),
@@ -235,6 +243,10 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
                                     '${s.presentDays} days'),
                                 _line('Absent days',
                                     '${s.absentDays} days'),
+                                if (s.worker.isMonthly) ...[
+                                  _line('Full days', '${s.fullDays}'),
+                                  _line('Half days', '${s.halfDays}'),
+                                ],
                                 _line('Overtime',
                                     '${s.overtimeHours.toStringAsFixed(1)} hours'),
                                 _line('Gross pay', inr(s.grossPay)),
@@ -270,10 +282,21 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
                         ..._monthAtt.map((a) => Card(
                               child: ListTile(
                                 title: Text(fmtDate(a.workDate)),
-                                subtitle: Text(
-                                    '${a.hours.toStringAsFixed(1)} hours'),
+                                subtitle: Text(w.isMonthly
+                                    ? '${a.isHalfDay ? 'Half day' : 'Full day'}'
+                                        '${a.otHours > 0 ? '  •  OT ${a.otHours.toStringAsFixed(1)} hours' : ''}'
+                                    : '${a.hours.toStringAsFixed(1)} hours'),
                                 trailing: Text(
-                                  inr(w.payFor(a.hours)),
+                                  inr(w.isMonthly
+                                      ? w.monthlyDayAmount(
+                                              daysInMonth(a.workDate.year,
+                                                  a.workDate.month),
+                                              half: a.isHalfDay) +
+                                          a.otHours *
+                                              w.monthlyOtRate(daysInMonth(
+                                                  a.workDate.year,
+                                                  a.workDate.month))
+                                      : w.payFor(a.hours)),
                                   style: const TextStyle(
                                       fontWeight: FontWeight.bold),
                                 ),

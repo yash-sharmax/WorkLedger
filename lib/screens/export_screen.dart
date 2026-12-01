@@ -24,6 +24,12 @@ class ExportScreen extends StatefulWidget {
 class _ExportRow {
   final Worker worker;
   final Map<int, double> dayHours;
+  // Monthly workers: day marks ('F' / 'H') per day, shown in the day
+  // cells instead of hours. Daily workers have an empty map.
+  final Map<int, String> dayMarks;
+  // Overtime hours for the month: manual OT for monthly workers,
+  // hours above shift hours for daily workers.
+  final double otHours;
   final double gross;
   final double advances;
   final double paid;
@@ -34,6 +40,8 @@ class _ExportRow {
   _ExportRow({
     required this.worker,
     required this.dayHours,
+    this.dayMarks = const {},
+    this.otHours = 0,
     required this.gross,
     required this.advances,
     required this.paid,
@@ -69,6 +77,7 @@ class _ExportScreenState extends State<ExportScreen> {
   final Map<String, DateTime?> _clearDates = {};
 
   bool _colDailyHours = true;
+  bool _colOtHours = true;
   bool _colTotal = true;
   bool _colAdvances = true;
   bool _colPayments = true;
@@ -166,6 +175,8 @@ class _ExportScreenState extends State<ExportScreen> {
       rows.add(_ExportRow(
         worker: w,
         dayHours: g?.dayHours ?? {},
+        dayMarks: g?.dayMarks ?? {},
+        otHours: g?.overtimeHours ?? 0,
         gross: g?.grossPay ?? 0,
         advances: g?.advances ?? 0,
         paid: paid,
@@ -214,6 +225,7 @@ class _ExportScreenState extends State<ExportScreen> {
     if (_colDailyHours) {
       h.addAll(List.generate(daysInMonth, (i) => '${i + 1}'));
     }
+    if (_colOtHours) h.add('OT (hours)');
     if (_colTotal) h.add('Total (₹)');
     if (_colAdvances) h.add('Advances (₹)');
     if (_colPayments) h.add('Payments Made (₹)');
@@ -227,10 +239,20 @@ class _ExportScreenState extends State<ExportScreen> {
     final cells = <_Cell>[_Cell(r.worker.name)];
     if (_colDailyHours) {
       for (var d = 1; d <= daysInMonth; d++) {
+        // Monthly workers show the day mark (F/H); daily workers
+        // show hours. Marks are text, so the TOTAL row never sums them.
+        final mark = r.dayMarks[d];
+        if (mark != null) {
+          cells.add(_Cell(mark));
+          continue;
+        }
         final h = r.dayHours[d];
         cells.add(_Cell(
             h == null ? '' : h.toStringAsFixed(1), h));
       }
+    }
+    if (_colOtHours) {
+      cells.add(_Cell(r.otHours.toStringAsFixed(1), r.otHours));
     }
     if (_colTotal) cells.add(_Cell(inr(r.gross), r.gross));
     if (_colAdvances) cells.add(_Cell(inr(r.advances), r.advances));
@@ -264,9 +286,10 @@ class _ExportScreenState extends State<ExportScreen> {
     for (var i = 1; i < headers.length; i++) {
       final isDayColumn = _colDailyHours && i <= daysInMonth;
       final isClearColumn = _colClearDate && headers[i] == 'Clear Date';
+      final isOtColumn = _colOtHours && headers[i] == 'OT (hours)';
       if (isClearColumn) {
         out.add(const _Cell(''));
-      } else if (isDayColumn) {
+      } else if (isDayColumn || isOtColumn) {
         out.add(_Cell(totals[i].toStringAsFixed(1), totals[i]));
       } else {
         out.add(_Cell(inr(totals[i]), totals[i]));
@@ -412,6 +435,7 @@ class _ExportScreenState extends State<ExportScreen> {
                             title: 'Columns',
                             onSelectAll: () => setState(() {
                               _colDailyHours = true;
+                              _colOtHours = true;
                               _colTotal = true;
                               _colAdvances = true;
                               _colPayments = true;
@@ -421,6 +445,7 @@ class _ExportScreenState extends State<ExportScreen> {
                             }),
                             onClearAll: () => setState(() {
                               _colDailyHours = false;
+                              _colOtHours = false;
                               _colTotal = false;
                               _colAdvances = false;
                               _colPayments = false;
@@ -433,6 +458,8 @@ class _ExportScreenState extends State<ExportScreen> {
                                   _colDailyHours,
                                   (v) => setState(
                                       () => _colDailyHours = v)),
+                              _colCheck('OT hours', _colOtHours,
+                                  (v) => setState(() => _colOtHours = v)),
                               _colCheck('Total', _colTotal,
                                   (v) => setState(() => _colTotal = v)),
                               _colCheck('Advances', _colAdvances,

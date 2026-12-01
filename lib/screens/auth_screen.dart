@@ -8,11 +8,19 @@
 //     which returns the worker's login email only on an exact match;
 //     the app then signs in with that email + the joining date.
 // Sign-up is manager-only: workers never sign up — the manager adds
-// them, and they log in with mobile number + joining date. After
-// sign-up the screen branches on the ACTUAL signup response: if no
-// session was returned, email confirmation is required and the manager
-// is told to check their inbox; if a session was returned, the account
-// is ready right away.
+// them, and they log in with mobile number + joining date.
+//
+// VERIFY FLOW (manager sign-up only — never for workers): after Create
+// account, the screen branches on the ACTUAL signup response. If no
+// session was returned, confirmation is required and the screen turns
+// into a dedicated "Verify your email" state: the manager is told to
+// open the link, plus an "Email not received?" option with the
+// spam-folder hint and a Resend button (Supabase resend, 30s cooldown
+// so it cannot be spam-clicked). If a session was returned, the
+// account is ready right away. The same resend help is also reachable
+// from the login screen ("Didn't receive the confirmation email?").
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -37,6 +45,16 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _showConfirm = false;
   String? _error;
   String? _info;
+  // Set when the manager's sign-up needs email confirmation: the
+  // screen switches to the dedicated "Verify your email" state for
+  // this email. Null = the normal login / sign-up form.
+  String? _verifyEmail;
+  // "Email not received?" help shown on the verify state.
+  bool _showResendHelp = false;
+  bool _resendBusy = false;
+  String? _resendMsg;
+  int _resendCooldown = 0;
+  Timer? _resendTimer;
 
   @override
   void initState() {
@@ -48,11 +66,138 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _name.dispose();
     _identifier.dispose();
     _secret.dispose();
     _confirm.dispose();
     super.dispose();
+  }
+
+  // 30-second cooldown after a resend, so the button cannot be
+  // spam-clicked. The label shows the remaining seconds.
+  void _startResendCooldown() {
+    _resendTimer?.cancel();
+    setState(() => _resendCooldown = 30);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (_resendCooldown <= 1) {
+        t.cancel();
+        setState(() => _resendCooldown = 0);
+      } else {
+        setState(() => _resendCooldown--);
+      }
+    });
+  }
+
+  /// Ask Supabase to send the sign-up confirmation email again.
+  /// Returns null on success, the error text on failure. Used by both
+  /// the verify state and the login screen's resend dialog.
+  Future<String?> _resendConfirmation(String email) async {
+    try {
+      await Supabase.instance.client.auth.resend(
+        type: OtpType.signup,
+        email: email.trim(),
+      );
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not send the email. Check your connection and try again.';
+    }
+  }
+
+  Future<void> _sendResendFromVerify() async {
+    final email = _verifyEmail;
+    if (email == null || _resendBusy || _resendCooldown > 0) return;
+    setState(() {
+      _resendBusy = true;
+      _resendMsg = null;
+    });
+    final err = await _resendConfirmation(email);
+    if (!mounted) return;
+    setState(() {
+      _resendBusy = false;
+      _resendMsg = err ??
+          'Confirmation email sent again. Check your inbox (and Spam folder).';
+    });
+    if (err == null) _startResendCooldown();
+  }
+
+  /// Login-screen resend dialog: asks for the email (prefilled with
+  /// the typed identifier when it is an email) and shows the same
+  /// spam-check hint + Resend button as the verify state.
+  Future<void> _showResendDialog() async {
+    final emailCtrl = TextEditingController(
+      text: _identifier.text.contains('@') ? _identifier.text.trim() : '',
+    );
+    bool busy = false;
+    String? msg;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          title: const Text("Didn't receive the confirmation email?"),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  hintText: 'The email you signed up with',
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Check your Spam / Junk folder — the email sometimes lands there.',
+                style: TextStyle(fontSize: 13),
+              ),
+              if (msg != null) ...[
+                const SizedBox(height: 10),
+                Text(msg!, style: const TextStyle(fontSize: 13)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+            FilledButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      final email = emailCtrl.text.trim();
+                      if (email.isEmpty || !email.contains('@')) {
+                        setDialog(() =>
+                            msg = 'Enter the email you signed up with.');
+                        return;
+                      }
+                      setDialog(() {
+                        busy = true;
+                        msg = null;
+                      });
+                      final err = await _resendConfirmation(email);
+                      if (!ctx.mounted) return;
+                      setDialog(() {
+                        busy = false;
+                        msg = err ??
+                            'Confirmation email sent again. Check your inbox (and Spam folder).';
+                      });
+                    },
+              child: const Text('Resend email'),
+            ),
+          ],
+        ),
+      ),
+    );
+    emailCtrl.dispose();
   }
 
   /// True when the typed identifier is a 10-digit Indian mobile number.
@@ -121,11 +266,15 @@ class _AuthScreenState extends State<AuthScreen> {
           data: {'display_name': name, 'role': 'manager'},
         );
         if (res.session == null) {
+          // No session = confirmation required. Switch to the
+          // dedicated "Verify your email" state; the account is NOT
+          // ready yet. (Session present = ready right away.)
           if (mounted) {
             setState(() {
-              _isSignup = false;
-              _info =
-                  'Account created! A confirmation email has been sent — please check your inbox and confirm, then log in.';
+              _verifyEmail = identifier;
+              _showResendHelp = false;
+              _resendMsg = null;
+              _resendCooldown = 0;
             });
           }
           return;
@@ -263,30 +412,15 @@ class _AuthScreenState extends State<AuthScreen> {
                 const Text('Attendance + Pay, in one place',
                     style: TextStyle(color: Colors.grey)),
                 const SizedBox(height: 20),
+                if (_verifyEmail != null) ..._verifyWidgets(),
+                if (_verifyEmail == null) ...[
                 if (_isSignup) ...[
                   Card(
                     color: Colors.teal.shade50,
                     child: const Padding(
                       padding: EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('How signing up works',
-                              style: TextStyle(fontWeight: FontWeight.bold)),
-                          SizedBox(height: 6),
-                          Text(
-                              '1. Only managers can sign up here. Workers never sign up — your manager adds them, and they log in with their mobile number and joining date.'),
-                          SizedBox(height: 4),
-                          Text(
-                              '2. Enter your name, email and a password (at least 6 characters).'),
-                          SizedBox(height: 4),
-                          Text(
-                              '3. If email confirmation is on, a confirmation email will be sent — open it and confirm, then log in.'),
-                          SizedBox(height: 4),
-                          Text(
-                              '4. If no confirmation is needed, your account is ready right away.'),
-                        ],
-                      ),
+                      child: Text(
+                          'Only managers sign up here. Workers never sign up — your manager adds them, and they log in with their mobile number and joining date.'),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -404,11 +538,82 @@ class _AuthScreenState extends State<AuthScreen> {
                     onPressed: _busy ? null : _forgotPassword,
                     child: const Text('Forgot password?'),
                   ),
+                if (!_isSignup)
+                  TextButton(
+                    onPressed: _busy ? null : _showResendDialog,
+                    child: const Text(
+                        "Didn't receive the confirmation email?"),
+                  ),
+                ],
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  /// The dedicated "Verify your email" state: replaces the whole form
+  /// after a sign-up that needs confirmation.
+  List<Widget> _verifyWidgets() {
+    final email = _verifyEmail ?? '';
+    return [
+      const Icon(Icons.mark_email_read, size: 56, color: Colors.teal),
+      const SizedBox(height: 12),
+      const Text('Verify your email',
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      Text(
+        'We sent a confirmation link to $email. Open the email and tap the link to confirm your account, then log in.',
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 16),
+      TextButton(
+        onPressed: () => setState(() => _showResendHelp = !_showResendHelp),
+        child: const Text('Email not received?'),
+      ),
+      if (_showResendHelp) ...[
+        const Text(
+          'Check your Spam / Junk folder — the email sometimes lands there.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: (_resendBusy || _resendCooldown > 0)
+                ? null
+                : _sendResendFromVerify,
+            child: _resendBusy
+                ? const SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : Text(_resendCooldown > 0
+                    ? 'Resend email ($_resendCooldown s)'
+                    : 'Resend email'),
+          ),
+        ),
+      ],
+      if (_resendMsg != null) ...[
+        const SizedBox(height: 12),
+        Text(_resendMsg!, textAlign: TextAlign.center),
+      ],
+      const SizedBox(height: 8),
+      TextButton(
+        onPressed: () {
+          setState(() {
+            _verifyEmail = null;
+            _isSignup = false;
+            _resendMsg = null;
+            _showResendHelp = false;
+            _secret.clear();
+            _confirm.clear();
+          });
+        },
+        child: const Text('Back to log in'),
+      ),
+    ];
   }
 }

@@ -312,10 +312,18 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                                     w.joiningDate == null
                                         ? '—'
                                         : fmtDate(w.joiningDate!)),
-                                _line('Daily rate', inr(w.dailyRate)),
-                                _line('Shift hours', '${w.shiftHours} hours'),
-                                _line('Hourly rate',
-                                    '₹${w.hourlyRate.toStringAsFixed(0)}/hour'),
+                                if (w.isMonthly) ...[
+                                  _line('Monthly salary',
+                                      inr(w.monthlySalary ?? 0)),
+                                  _line('Shift hours',
+                                      '${w.shiftHours} hours'),
+                                ] else ...[
+                                  _line('Daily rate', inr(w.dailyRate)),
+                                  _line('Shift hours',
+                                      '${w.shiftHours} hours'),
+                                  _line('Hourly rate',
+                                      '₹${w.hourlyRate.toStringAsFixed(0)}/hour'),
+                                ],
                               ],
                             ),
                           ),
@@ -333,8 +341,12 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold)),
                                 const SizedBox(height: 8),
-                                _line('Total hours',
-                                    '${(b?.totalHours ?? 0).toStringAsFixed(1)} hours'),
+                                if (b?.worker.isMonthly == true) ...[
+                                  _line('Full days', '${b?.fullDays ?? 0}'),
+                                  _line('Half days', '${b?.halfDays ?? 0}'),
+                                ] else
+                                  _line('Total hours',
+                                      '${(b?.totalHours ?? 0).toStringAsFixed(1)} hours'),
                                 _line('Overtime',
                                     '${(b?.overtimeHours ?? 0).toStringAsFixed(1)} hours'),
                                 _line('Gross pay', inr(b?.grossPay ?? 0)),
@@ -373,6 +385,10 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                                       '${s.presentDays} days'),
                                   _line('Absent days',
                                       '${s.absentDays} days'),
+                                  if (s.worker.isMonthly) ...[
+                                    _line('Full days', '${s.fullDays}'),
+                                    _line('Half days', '${s.halfDays}'),
+                                  ],
                                   _line('Overtime',
                                       '${s.overtimeHours.toStringAsFixed(1)} hours'),
                                   _line('Gross pay', inr(s.grossPay)),

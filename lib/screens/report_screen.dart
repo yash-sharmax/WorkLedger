@@ -46,6 +46,7 @@ class _ReportScreenState extends State<ReportScreen> {
       final end = DateTime(_month.year, _month.month + 1, 1)
           .subtract(const Duration(days: 1));
       final rows = <_Row>[];
+      final gridByWorker = {for (final g in grid) g.worker.id: g};
       for (final w in workers) {
         final att = await Db.getAttendanceForWorker(w.id);
         final adv = await Db.getAdvancesForWorker(w.id);
@@ -54,11 +55,26 @@ class _ReportScreenState extends State<ReportScreen> {
         // still to be paid. Distinct from this month's balance below.
         final remaining = (await Db.getBalance(w)).balance;
         double hours = 0, ot = 0, gross = 0, advances = 0, paid = 0;
-        for (final a in att) {
-          if (a.workDate.isBefore(start) || a.workDate.isAfter(end)) continue;
-          hours += a.hours;
-          if (a.hours > w.shiftHours) ot += a.hours - w.shiftHours;
-          gross += w.payFor(a.hours);
+        var fullDays = 0, halfDays = 0;
+        final g = gridByWorker[w.id];
+        if (w.isMonthly && g != null) {
+          // Monthly workers: hours, OT and gross come from the grid
+          // row, which already applied the monthly formula for this
+          // month (full/half day counts + manual OT hours).
+          hours = g.totalHours;
+          ot = g.overtimeHours;
+          gross = g.grossPay;
+          fullDays = g.fullDays;
+          halfDays = g.halfDays;
+        } else {
+          for (final a in att) {
+            if (a.workDate.isBefore(start) || a.workDate.isAfter(end)) {
+              continue;
+            }
+            hours += a.hours;
+            if (a.hours > w.shiftHours) ot += a.hours - w.shiftHours;
+            gross += w.payFor(a.hours);
+          }
         }
         for (final a in adv) {
           if (a.advanceDate.isBefore(start) ||
@@ -72,7 +88,8 @@ class _ReportScreenState extends State<ReportScreen> {
           if (d.isBefore(start) || d.isAfter(end)) continue;
           paid += p.amount;
         }
-        rows.add(_Row(w, hours, ot, gross, advances, paid, remaining));
+        rows.add(_Row(w, hours, ot, gross, advances, paid, remaining,
+            fullDays: fullDays, halfDays: halfDays));
       }
       if (mounted) {
         setState(() {
@@ -241,6 +258,15 @@ class _ReportScreenState extends State<ReportScreen> {
                                                     _month.month + 1, 0)
                                                 .day,
                                             (i) {
+                                              // Monthly workers show
+                                              // the day mark (F/H);
+                                              // daily workers show hours.
+                                              final mark =
+                                                  g.dayMarks[i + 1];
+                                              if (mark != null) {
+                                                return DataCell(
+                                                    Text(mark));
+                                              }
                                               final h =
                                                   g.dayHours[i + 1];
                                               return DataCell(Text(h == null
@@ -248,8 +274,10 @@ class _ReportScreenState extends State<ReportScreen> {
                                                   : h.toStringAsFixed(1)));
                                             },
                                           ),
-                                          DataCell(Text(g.totalHours
-                                              .toStringAsFixed(1))),
+                                          DataCell(Text(g.worker.isMonthly
+                                              ? '${g.fullDays}F ${g.halfDays}H'
+                                              : g.totalHours
+                                                  .toStringAsFixed(1))),
                                           DataCell(Text(g.overtimeHours
                                               .toStringAsFixed(1))),
                                           DataCell(_totalCell(g)),
@@ -279,10 +307,17 @@ class _ReportScreenState extends State<ReportScreen> {
                                               fontWeight: FontWeight.bold,
                                               fontSize: 16)),
                                       const SizedBox(height: 4),
-                                      _line('Total hours',
-                                          r.hours.toStringAsFixed(1)),
-                                      _line('Overtime',
-                                          '${r.overtime.toStringAsFixed(1)} hours'),
+                                      if (r.worker.isMonthly) ...[
+                                        _line('Full days', '${r.fullDays}'),
+                                        _line('Half days', '${r.halfDays}'),
+                                        _line('OT hours',
+                                            '${r.overtime.toStringAsFixed(1)} hours'),
+                                      ] else ...[
+                                        _line('Total hours',
+                                            r.hours.toStringAsFixed(1)),
+                                        _line('Overtime',
+                                            '${r.overtime.toStringAsFixed(1)} hours'),
+                                      ],
                                       _line('Gross pay', inr(r.gross)),
                                       _line('Advances', inr(r.advances)),
                                       _line('Payments made', inr(r.paid)),
@@ -318,8 +353,10 @@ class _ReportScreenState extends State<ReportScreen> {
   /// rate, so it is already inside the total; when there is overtime
   /// the second line shows the split (base pay + OT pay), e.g.
   /// rate ₹400/8h with 2h overtime → "₹400 + ₹100" under ₹500.
+  /// For monthly workers the OT pay comes from the monthly formula
+  /// (grid row), not from an hourly rate.
   Widget _totalCell(MonthlyGridRow g) {
-    final otPay = g.overtimeHours * g.worker.hourlyRate;
+    final otPay = g.otPay;
     final basePay = g.grossPay - otPay;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -363,6 +400,9 @@ class _Row {
   final double advances;
   final double paid;
   final double remaining;
+  final int fullDays;
+  final int halfDays;
   _Row(this.worker, this.hours, this.overtime, this.gross, this.advances,
-      this.paid, this.remaining);
+      this.paid, this.remaining,
+      {this.fullDays = 0, this.halfDays = 0});
 }

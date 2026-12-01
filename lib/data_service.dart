@@ -41,6 +41,19 @@ class Db {
     }
   }
 
+  static void _checkMonthlyWorker(
+      String name, double monthlySalary, int hours) {
+    if (name.trim().isEmpty) {
+      throw ArgumentError('Worker name is required.');
+    }
+    if (monthlySalary <= 0) {
+      throw ArgumentError('Monthly salary must be more than 0.');
+    }
+    if (hours < 1 || hours > 24) {
+      throw ArgumentError('Shift hours must be between 1 and 24.');
+    }
+  }
+
   static void _checkAmount(double amount) {
     if (amount <= 0) {
       throw ArgumentError('Amount must be more than 0.');
@@ -440,6 +453,18 @@ class Db {
   /// (`w<mobile>@workledger.local`) — it never receives mail; the worker
   /// logs in with mobile number + joining date. The password is never
   /// logged or stored anywhere.
+  ///
+  /// NO EMAIL VERIFICATION FOR WORKERS — EVER. Worker creation never
+  /// asks anyone to verify anything: with email confirmation OFF (the
+  /// current project setting) the account is confirmed at once and the
+  /// worker logs in immediately. If confirmation is ever switched ON,
+  /// GoTrue would hold the new account unconfirmed; in that case the
+  /// worker is STILL created instantly and the result carries a clear
+  /// message saying an admin must confirm the login once in the
+  /// Supabase dashboard (or use the server-side Edge Function in
+  /// supabase/functions/create-worker-login, which creates the login
+  /// pre-confirmed). The verify/resend flow is for the MANAGER's own
+  /// sign-up only — never for workers.
   static Future<WorkerCreateResult> createWorker({
     required String name,
     String? email,
@@ -448,8 +473,15 @@ class Db {
     required double dailyRate,
     required int shiftHours,
     String? photoUrl,
+    String payType = 'daily',
+    double? monthlySalary,
   }) async {
-    _checkWorker(name, dailyRate, shiftHours);
+    final monthly = payType == 'monthly';
+    if (monthly) {
+      _checkMonthlyWorker(name, monthlySalary ?? 0, shiftHours);
+    } else {
+      _checkWorker(name, dailyRate, shiftHours);
+    }
     final cleanMobile = normalizeMobile(mobile);
     if (!isValidIndianMobile(cleanMobile)) {
       throw ArgumentError('Enter a valid 10-digit mobile number.');
@@ -483,10 +515,10 @@ class Db {
     // generated one tied to the mobile number.
     final loginEmail =
         cleanEmail.isNotEmpty ? cleanEmail : 'w$cleanMobile@workledger.local';
-    final inserted = await _c.from('workers').insert({
+    final insertRow = <String, dynamic>{
       'owner_id': uid,
       'name': name.trim(),
-      'daily_rate': dailyRate,
+      'daily_rate': monthly ? 0 : dailyRate,
       'shift_hours': shiftHours,
       'is_active': true,
       'email': cleanEmail.isEmpty ? null : cleanEmail,
@@ -495,7 +527,28 @@ class Db {
       // Stored separately so a later mobile change never breaks login.
       'login_email': loginEmail,
       'photo_url': photoUrl,
-    }).select().single();
+      'pay_type': monthly ? 'monthly' : 'daily',
+      'monthly_salary': monthly ? monthlySalary : null,
+    };
+    // If migration v2c has not run yet the new columns do not exist:
+    // retry once without them so worker creation never breaks — the
+    // worker is then saved as daily and the manager can fix the pay
+    // type after the migration runs.
+    Map<String, dynamic> inserted;
+    try {
+      inserted =
+          await _c.from('workers').insert(insertRow).select().single();
+    } on PostgrestException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('pay_type') || msg.contains('monthly_salary')) {
+        insertRow.remove('pay_type');
+        insertRow.remove('monthly_salary');
+        inserted =
+            await _c.from('workers').insert(insertRow).select().single();
+      } else {
+        rethrow;
+      }
+    }
     final worker = Worker.fromMap(inserted);
 
     String? authError;
@@ -514,6 +567,27 @@ class Db {
         }),
       );
       if (res.statusCode == 200 || res.statusCode == 201) {
+        // Confirmation check: with email confirmation OFF GoTrue
+        // returns a session (access_token) and the account is usable
+        // at once. With confirmation ON it returns the user with
+        // confirmation_sent_at and NO session — the account exists but
+        // the worker cannot log in until someone confirms it. The
+        // worker row is already saved either way; only the message
+        // changes, and it never asks the worker to verify anything.
+        bool confirmationPending = false;
+        try {
+          final body = jsonDecode(res.body) as Map<String, dynamic>;
+          final hasSession = (body['access_token'] as String?) != null;
+          final userObj = body['user'] as Map<String, dynamic>?;
+          final sentAt = userObj?['confirmation_sent_at'] as String?;
+          confirmationPending =
+              !hasSession && sentAt != null && sentAt.isNotEmpty;
+        } catch (_) {}
+        if (confirmationPending) {
+          authError = cleanEmail.isNotEmpty
+              ? 'Worker added, but their login email needs confirmation. Ask them to open the confirmation email (check Spam) and tap the link — then they can log in with mobile number and joining date.'
+              : 'Worker added, but email confirmation is switched on in the project, so this login cannot confirm itself. An admin must confirm it once in the Supabase dashboard (Authentication → Users → $loginEmail → Confirm email) — after that the worker logs in with mobile number and joining date.';
+        }
         // Account created. Capture the new auth user id on the worker
         // row — the manager-delete refusal needs this signal even for
         // workers who never sign in (their profiles row only exists
@@ -570,8 +644,16 @@ class Db {
     String? email,
     String? mobile,
     DateTime? joiningDate,
+    String? payType,
+    double? monthlySalary,
   }) async {
-    _checkWorker(name, dailyRate, shiftHours);
+    final monthly = (payType ?? w.payType) == 'monthly';
+    if (monthly) {
+      _checkMonthlyWorker(name, monthlySalary ?? w.monthlySalary ?? 0,
+          shiftHours);
+    } else {
+      _checkWorker(name, dailyRate, shiftHours);
+    }
     // Mobile is required (it is the worker's login identifier); email
     // stays optional. Changing the mobile is safe: the login account's
     // address is stored separately (login_email) and never changes.
@@ -596,15 +678,31 @@ class Db {
             'A worker with this mobile number already exists.');
       }
     }
-    await _c.from('workers').update({
+    final updateRow = <String, dynamic>{
       'name': name.trim(),
-      'daily_rate': dailyRate,
+      'daily_rate': monthly ? 0 : dailyRate,
       'shift_hours': shiftHours,
       'email': cleanEmail.isEmpty ? null : cleanEmail,
       'mobile': cleanMobile,
       'joining_date':
           joiningDate == null ? null : dateKey(joiningDate),
-    }).eq('id', w.id);
+      'pay_type': monthly ? 'monthly' : 'daily',
+      'monthly_salary': monthly ? monthlySalary : null,
+    };
+    // Same migration fallback as createWorker: if v2c has not run yet,
+    // retry without the new columns.
+    try {
+      await _c.from('workers').update(updateRow).eq('id', w.id);
+    } on PostgrestException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('pay_type') || msg.contains('monthly_salary')) {
+        updateRow.remove('pay_type');
+        updateRow.remove('monthly_salary');
+        await _c.from('workers').update(updateRow).eq('id', w.id);
+      } else {
+        rethrow;
+      }
+    }
   }
 
   static Future<void> setWorkerActive(Worker w, bool active) async {
@@ -695,13 +793,53 @@ class Db {
         .toList();
   }
 
-  /// Save (upsert) one day's hours for a worker. 0 hours removes the row.
+  /// Save (upsert) one day's attendance for a worker. 0 hours removes
+  /// the row. Daily workers pass [hours] as before (dayType stays null).
+  /// Monthly workers pass [dayType] ('full' / 'half' / 'absent') plus
+  /// optional manual [otHours]; [shiftHours] is needed to store the
+  /// day's hours (full = shift hours, half = half of them). Absent
+  /// deletes the row, exactly like 0 hours for daily workers.
   static Future<void> saveAttendance(
     String workerId,
     DateTime date,
     double hours, {
     String? note,
+    String? dayType,
+    double otHours = 0,
+    int? shiftHours,
   }) async {
+    if (dayType != null) {
+      if (dayType == 'absent') {
+        await _c
+            .from('attendance')
+            .delete()
+            .eq('owner_id', uid)
+            .eq('worker_id', workerId)
+            .eq('work_date', dateKey(date));
+        return;
+      }
+      if (dayType != 'full' && dayType != 'half') {
+        throw ArgumentError('Day marking must be Full, Half or Absent.');
+      }
+      if (otHours < 0 || otHours > 24) {
+        throw ArgumentError('OT hours must be between 0 and 24.');
+      }
+      final shift = shiftHours ?? 8;
+      final storedHours = dayType == 'full' ? shift.toDouble() : shift / 2;
+      await _c.from('attendance').upsert(
+        {
+          'owner_id': uid,
+          'worker_id': workerId,
+          'work_date': dateKey(date),
+          'hours': storedHours,
+          'note': note,
+          'day_type': dayType,
+          'ot_hours': otHours,
+        },
+        onConflict: 'worker_id,work_date',
+      );
+      return;
+    }
     _checkHours(hours);
     if (hours <= 0) {
       await _c
@@ -783,6 +921,29 @@ class Db {
   }
 
   // ---------- Balance (Clear & Reset rule) ----------
+
+  /// Monthly pay for one calendar month from its attendance rows.
+  /// Only rows with an explicit day_type count (see computeMonthlyPay).
+  static MonthlyPay _monthlyPayForMonth(
+      Worker w, Iterable<AttendanceRow> rows, int year, int month) {
+    var full = 0, half = 0;
+    var ot = 0.0;
+    for (final a in rows) {
+      if (a.workDate.year != year || a.workDate.month != month) continue;
+      if (a.isFullDay) full++;
+      if (a.isHalfDay) half++;
+      ot += a.otHours;
+    }
+    return computeMonthlyPay(
+      monthlySalary: w.monthlySalary ?? 0,
+      shiftHours: w.shiftHours,
+      daysInMonth: daysInMonth(year, month),
+      fullDays: full,
+      halfDays: half,
+      otHours: ot,
+    );
+  }
+
   static Future<WorkerBalance> getBalance(
     Worker w, {
     bool asWorker = false,
@@ -803,6 +964,48 @@ class Db {
       final dd = DateTime(d.year, d.month, d.day);
       final cc = DateTime(lastClear.year, lastClear.month, lastClear.day);
       return dd.isAfter(cc);
+    }
+
+    if (w.isMonthly) {
+      // MONTHLY PAY RULE, applied per calendar month and summed, so
+      // attendance spanning two months uses each month's own day count
+      // as the divisor. Only days after the last clear count — Clear &
+      // Reset works exactly as for daily workers.
+      final after = att.where((a) => afterClear(a.workDate)).toList();
+      final months = <String>{};
+      for (final a in after) {
+        months.add('${a.workDate.year}-${a.workDate.month}');
+      }
+      var full = 0, half = 0;
+      var ot = 0.0, gross = 0.0, hours = 0.0;
+      for (final key in months) {
+        final parts = key.split('-');
+        final y = int.parse(parts[0]);
+        final m = int.parse(parts[1]);
+        final mp = _monthlyPayForMonth(w, after, y, m);
+        full += mp.fullDays;
+        half += mp.halfDays;
+        ot += mp.otHours;
+        gross += mp.gross;
+      }
+      for (final a in after) {
+        hours += a.hours;
+      }
+      var advances = 0.0;
+      for (final a in adv) {
+        if (afterClear(a.advanceDate)) advances += a.amount;
+      }
+      return WorkerBalance(
+        worker: w,
+        totalHours: hours,
+        overtimeHours: ot,
+        grossPay: gross,
+        advances: advances,
+        balance: gross - advances,
+        lastClearDate: lastClear,
+        fullDays: full,
+        halfDays: half,
+      );
     }
 
     double hours = 0, ot = 0, gross = 0, advances = 0;
@@ -866,6 +1069,36 @@ class Db {
     int elapsedDays = elapsedEnd.difference(elapsedStart).inDays + 1;
     if (elapsedDays < 0) elapsedDays = 0;
     if (elapsedDays > daysInMonth) elapsedDays = daysInMonth;
+
+    if (w.isMonthly) {
+      // Monthly stats: present = full + half marked days; gross is the
+      // monthly formula for this month (same no-clear-filter pattern as
+      // the daily stats above — only the overall balance applies the
+      // clear). Overtime is the month's manual OT hours.
+      final mp = _monthlyPayForMonth(w, att, year, month);
+      final present = mp.fullDays + mp.halfDays;
+      double advances = 0;
+      for (final a in adv) {
+        if (a.advanceDate.isBefore(start) || a.advanceDate.isAfter(end)) {
+          continue;
+        }
+        advances += a.amount;
+      }
+      final balance = await getBalance(w, asWorker: true);
+      final absent = (elapsedDays - present).clamp(0, elapsedDays);
+      return WorkerStats(
+        worker: w,
+        presentDays: present,
+        absentDays: absent,
+        overtimeHours: mp.otHours,
+        grossPay: mp.gross,
+        advances: advances,
+        balance: balance.balance,
+        lastClearDate: balance.lastClearDate,
+        fullDays: mp.fullDays,
+        halfDays: mp.halfDays,
+      );
+    }
 
     int present = 0;
     double ot = 0, gross = 0;
@@ -964,6 +1197,8 @@ class Db {
   }
 
   /// Excel-style data for one month: every worker with hours per day.
+  /// Monthly workers get day marks (F/H) instead of hours, and their
+  /// gross comes from the monthly formula for that month.
   static Future<List<MonthlyGridRow>> getMonthlyGrid(
       int year, int month) async {
     final workers = await getWorkers();
@@ -975,13 +1210,33 @@ class Db {
       final att = await getAttendanceForWorker(w.id);
       final adv = await getAdvancesForWorker(w.id);
       final dayHours = <int, double>{};
-      double hours = 0, ot = 0, gross = 0, advances = 0;
+      final dayMarks = <int, String>{};
+      double hours = 0, ot = 0, gross = 0, advances = 0, otPay = 0;
+      var full = 0, half = 0;
       for (final a in att) {
         if (a.workDate.isBefore(start) || a.workDate.isAfter(end)) continue;
         dayHours[a.workDate.day] = a.hours;
         hours += a.hours;
-        if (a.hours > w.shiftHours) ot += a.hours - w.shiftHours;
-        gross += w.payFor(a.hours);
+        if (w.isMonthly) {
+          if (a.isFullDay) {
+            full++;
+            dayMarks[a.workDate.day] = 'F';
+          } else if (a.isHalfDay) {
+            half++;
+            dayMarks[a.workDate.day] = 'H';
+          }
+          ot += a.otHours;
+        } else {
+          if (a.hours > w.shiftHours) ot += a.hours - w.shiftHours;
+          gross += w.payFor(a.hours);
+        }
+      }
+      if (w.isMonthly) {
+        final mp = _monthlyPayForMonth(w, att, year, month);
+        gross = mp.gross;
+        otPay = mp.otPay;
+      } else {
+        otPay = ot * w.hourlyRate;
       }
       for (final a in adv) {
         if (a.advanceDate.isBefore(start) ||
@@ -994,9 +1249,13 @@ class Db {
       rows.add(MonthlyGridRow(
         worker: w,
         dayHours: dayHours,
+        dayMarks: dayMarks,
+        fullDays: full,
+        halfDays: half,
         totalHours: hours,
         overtimeHours: ot,
         grossPay: gross,
+        otPay: otPay,
         advances: advances,
         balance: balance.balance,
       ));

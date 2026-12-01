@@ -16,6 +16,15 @@ class Worker {
   final String? authUserId;
   // Profile photo URL (Cloudinary). Optional; null means no photo.
   final String? photoUrl;
+  // Pay type: 'daily' (hours-based, as before) or 'monthly' (day
+  // marks: Full / Half / Absent + manual OT hours). Defaults to
+  // 'daily' so every worker created before this column existed keeps
+  // working exactly as before.
+  final String payType;
+  // Monthly salary (₹ / month). Only used when payType is 'monthly';
+  // null for daily workers. dailyRate is stored as 0 for monthly
+  // workers and must not be used for them.
+  final double? monthlySalary;
 
   Worker({
     required this.id,
@@ -29,6 +38,8 @@ class Worker {
     this.joiningDate,
     this.authUserId,
     this.photoUrl,
+    this.payType = 'daily',
+    this.monthlySalary,
   });
 
   factory Worker.fromMap(Map<String, dynamic> m) => Worker(
@@ -45,13 +56,38 @@ class Worker {
             : DateTime.parse(m['joining_date'] as String),
         authUserId: m['auth_user_id'] as String?,
         photoUrl: m['photo_url'] as String?,
+        payType: (m['pay_type'] as String?) ?? 'daily',
+        monthlySalary: (m['monthly_salary'] as num?)?.toDouble(),
       );
+
+  bool get isMonthly => payType == 'monthly';
 
   /// Hourly rate = daily rate / shift hours.
   double get hourlyRate => shiftHours > 0 ? dailyRate / shiftHours : 0;
 
   /// Pay for [hours] worked: pro-rata, overtime at the same hourly rate.
   double payFor(double hours) => hours * hourlyRate;
+
+  /// OT hourly rate for a monthly worker: monthly salary spread over
+  /// every hour of the month (days in month × shift hours).
+  double monthlyOtRate(int daysInMonth) {
+    if ((monthlySalary ?? 0) <= 0 || daysInMonth <= 0 || shiftHours <= 0) {
+      return 0;
+    }
+    return monthlySalary! / (daysInMonth * shiftHours);
+  }
+
+  /// Pay for ONE marked day of a monthly worker: one day's share of
+  /// the monthly salary (half share for a half day). OT is extra.
+  double monthlyDayAmount(int daysInMonth, {bool half = false}) {
+    if ((monthlySalary ?? 0) <= 0 || daysInMonth <= 0) return 0;
+    return monthlySalary! / daysInMonth * (half ? 0.5 : 1);
+  }
+
+  /// One-line rate summary, e.g. "₹400 / 8 hours" or "₹30,000 / month".
+  String get rateSummary => isMonthly
+      ? '${inr(monthlySalary ?? 0)} / month'
+      : '${inr(dailyRate)} / $shiftHours hours';
 }
 
 class AttendanceRow {
@@ -60,6 +96,11 @@ class AttendanceRow {
   final DateTime workDate;
   final double hours;
   final String? note;
+  // Monthly marking: 'full' or 'half' (null for daily workers and for
+  // rows made before this column existed). Absent = no row.
+  final String? dayType;
+  // Manually entered OT hours for the day (monthly workers only).
+  final double otHours;
 
   AttendanceRow({
     required this.id,
@@ -67,6 +108,8 @@ class AttendanceRow {
     required this.workDate,
     required this.hours,
     this.note,
+    this.dayType,
+    this.otHours = 0,
   });
 
   factory AttendanceRow.fromMap(Map<String, dynamic> m) => AttendanceRow(
@@ -75,7 +118,12 @@ class AttendanceRow {
         workDate: DateTime.parse(m['work_date'] as String),
         hours: (m['hours'] as num).toDouble(),
         note: m['note'] as String?,
+        dayType: m['day_type'] as String?,
+        otHours: (m['ot_hours'] as num?)?.toDouble() ?? 0,
       );
+
+  bool get isFullDay => dayType == 'full';
+  bool get isHalfDay => dayType == 'half';
 }
 
 class Advance {
@@ -222,6 +270,9 @@ class WorkerBalance {
   final double advances;
   final double balance;
   final DateTime? lastClearDate;
+  // Monthly workers only: marked days counted after the last clear.
+  final int fullDays;
+  final int halfDays;
 
   WorkerBalance({
     required this.worker,
@@ -231,7 +282,62 @@ class WorkerBalance {
     required this.advances,
     required this.balance,
     required this.lastClearDate,
+    this.fullDays = 0,
+    this.halfDays = 0,
   });
+}
+
+/// One month of monthly pay, computed by [computeMonthlyPay].
+class MonthlyPay {
+  final int fullDays;
+  final int halfDays;
+  final double otHours;
+  final double salary;
+  final double otPay;
+  double get gross => salary + otPay;
+  const MonthlyPay({
+    required this.fullDays,
+    required this.halfDays,
+    required this.otHours,
+    required this.salary,
+    required this.otPay,
+  });
+}
+
+/// Number of calendar days in a month.
+int daysInMonth(int year, int month) => DateTime(year, month + 1, 0).day;
+
+/// MONTHLY PAY RULE (exact, per user spec) — applies to monthly workers
+/// only; daily workers keep the hours-based rule (payFor).
+///   salary = monthlySalary / daysInMonth * (fullDays + 0.5 * halfDays)
+///   otPay  = otHours * (monthlySalary / (daysInMonth * shiftHours))
+///   gross  = salary + otPay
+/// daysInMonth is the calendar days of the month (28/29/30/31). Only
+/// rows with an explicit day_type ('full' / 'half') count — rows made
+/// before day_type existed (or daily rows of a switched worker) are
+/// ignored for pay, never guessed.
+MonthlyPay computeMonthlyPay({
+  required double monthlySalary,
+  required int shiftHours,
+  required int daysInMonth,
+  required int fullDays,
+  required int halfDays,
+  required double otHours,
+}) {
+  if (monthlySalary <= 0 || daysInMonth <= 0 || shiftHours <= 0) {
+    return const MonthlyPay(
+        fullDays: 0, halfDays: 0, otHours: 0, salary: 0, otPay: 0);
+  }
+  final salary =
+      monthlySalary / daysInMonth * (fullDays + 0.5 * halfDays);
+  final otPay = otHours * (monthlySalary / (daysInMonth * shiftHours));
+  return MonthlyPay(
+    fullDays: fullDays,
+    halfDays: halfDays,
+    otHours: otHours,
+    salary: salary,
+    otPay: otPay,
+  );
 }
 
 String inr(double v) => '\u20B9${v.toStringAsFixed(0)}';
@@ -245,6 +351,8 @@ String ddmmyyyy(DateTime d) =>
     '${d.month.toString().padLeft(2, '0')}${d.year}';
 
 /// Monthly stats for one worker: present/absent days, overtime, pay.
+/// For monthly workers, present = full + half marked days and gross is
+/// the monthly formula for that month (see computeMonthlyPay).
 class WorkerStats {
   final Worker worker;
   final int presentDays;
@@ -254,6 +362,8 @@ class WorkerStats {
   final double advances;
   final double balance;
   final DateTime? lastClearDate;
+  final int fullDays;
+  final int halfDays;
 
   WorkerStats({
     required this.worker,
@@ -264,25 +374,39 @@ class WorkerStats {
     required this.advances,
     required this.balance,
     required this.lastClearDate,
+    this.fullDays = 0,
+    this.halfDays = 0,
   });
 }
 
-/// One row of the manager's Excel-style daily-hours grid.
+/// One row of the manager's Excel-style daily-hours grid. For monthly
+/// workers [dayMarks] holds 'F' / 'H' per marked day (absent = no entry)
+/// and [fullDays]/[halfDays] the month's counts; [dayHours] keeps the
+/// stored hours (shift hours for a full day, half of that for a half
+/// day) so totals stay meaningful.
 class MonthlyGridRow {
   final Worker worker;
   final Map<int, double> dayHours; // day of month -> hours worked
+  final Map<int, String> dayMarks; // day of month -> 'F' or 'H' (monthly)
+  final int fullDays;
+  final int halfDays;
   final double totalHours;
   final double overtimeHours;
   final double grossPay;
+  final double otPay;
   final double advances;
   final double balance;
 
   MonthlyGridRow({
     required this.worker,
     required this.dayHours,
+    this.dayMarks = const {},
+    this.fullDays = 0,
+    this.halfDays = 0,
     required this.totalHours,
     required this.overtimeHours,
     required this.grossPay,
+    this.otPay = 0,
     required this.advances,
     required this.balance,
   });

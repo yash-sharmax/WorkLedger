@@ -156,8 +156,8 @@ class _WorkersScreenState extends State<WorkersScreen> {
                                             ? null
                                             : TextDecoration.lineThrough)),
                                 subtitle: Text(
-                                    '${inr(w.dailyRate)} / ${w.shiftHours} hours'
-                                    '  •  ₹${w.hourlyRate.toStringAsFixed(0)}/hour'
+                                    '${w.rateSummary}'
+                                    '${w.isMonthly ? '' : '  •  ₹${w.hourlyRate.toStringAsFixed(0)}/hour'}'
                                     '${w.isActive ? '' : '  •  Inactive'}'
                                     '${w.email != null ? '\n${w.email}' : ''}'
                                     '${w.mobile != null && w.mobile!.isNotEmpty ? '  •  ${w.mobile}' : ''}'
@@ -218,8 +218,18 @@ Future<bool> showWorkerForm(BuildContext context, {Worker? worker}) async {
   final emailC = TextEditingController(text: worker?.email ?? '');
   final mobileC = TextEditingController(text: worker?.mobile ?? '');
   DateTime joiningDate = worker?.joiningDate ?? DateTime.now();
+  // Pay type: 'daily' (rate per shift, hours-based) or 'monthly'
+  // (fixed salary per month, marked by days). Daily is the default so
+  // the dialog behaves exactly as before for existing workers.
+  String payType = worker?.payType ?? 'daily';
   final rateC = TextEditingController(
-      text: worker != null ? worker.dailyRate.toStringAsFixed(0) : '');
+      text: worker != null && !worker.isMonthly
+          ? worker.dailyRate.toStringAsFixed(0)
+          : '');
+  final salaryC = TextEditingController(
+      text: worker != null && worker.isMonthly
+          ? (worker.monthlySalary ?? 0).toStringAsFixed(0)
+          : '');
   final hoursC = TextEditingController(
       text: '${worker?.shiftHours ?? settings.defaultShiftHours}');
   // Optional photo: picked bytes are kept here and uploaded only after
@@ -361,22 +371,60 @@ Future<bool> showWorkerForm(BuildContext context, {Worker? worker}) async {
                 ),
                 if (worker == null)
                   const Text(
-                    'The worker logs in with their mobile number and joining date (e.g. 01012026). The login account is created as soon as you save. Email is optional — only the mobile number is needed.',
+                    'The worker logs in with their mobile number and joining date (e.g. 01012026). The login account is created as soon as you save. Email is optional — only the mobile number is needed. No email verification is needed: the worker can log in right away.',
                     style: TextStyle(color: Colors.grey, fontSize: 12),
                   ),
-                TextFormField(
-                  controller: rateC,
-                  keyboardType: TextInputType.number,
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: payType,
                   decoration: const InputDecoration(
-                      labelText: 'Daily rate (₹ / shift)'),
-                  validator: (v) {
-                    final r = double.tryParse((v ?? '').trim());
-                    if (r == null || r <= 0) {
-                      return 'Enter a daily rate above 0';
-                    }
-                    return null;
+                    labelText: 'Pay type',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                        value: 'daily', child: Text('Daily wage')),
+                    DropdownMenuItem(
+                        value: 'monthly', child: Text('Monthly salary')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setDialog(() => payType = v);
                   },
                 ),
+                const SizedBox(height: 8),
+                if (payType == 'monthly') ...[
+                  TextFormField(
+                    controller: salaryC,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                        labelText: 'Monthly salary (₹ / month)'),
+                    validator: (v) {
+                      final s = double.tryParse((v ?? '').trim());
+                      if (s == null || s <= 0) {
+                        return 'Enter a monthly salary above 0';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Pay is calculated from marked days: full days count as one day, half days as half a day. OT hours are added on top.',
+                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
+                ] else
+                  TextFormField(
+                    controller: rateC,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                        labelText: 'Daily rate (₹ / shift)'),
+                    validator: (v) {
+                      final r = double.tryParse((v ?? '').trim());
+                      if (r == null || r <= 0) {
+                        return 'Enter a daily rate above 0';
+                      }
+                      return null;
+                    },
+                  ),
                 TextFormField(
                   controller: hoursC,
                   keyboardType: TextInputType.number,
@@ -480,7 +528,12 @@ Future<bool> showWorkerForm(BuildContext context, {Worker? worker}) async {
   final name = nameC.text.trim();
   final email = emailC.text.trim();
   final mobile = mobileC.text.trim();
-  final rate = double.parse(rateC.text.trim());
+  final monthly = payType == 'monthly';
+  // Only the visible pay field is parsed — the hidden one is empty
+  // and its validator never ran, so parsing it would throw.
+  final rate = monthly ? 0.0 : double.parse(rateC.text.trim());
+  final monthlySalary =
+      monthly ? double.parse(salaryC.text.trim()) : null;
   final hours = int.parse(hoursC.text.trim());
   try {
     Worker savedWorker;
@@ -492,6 +545,8 @@ Future<bool> showWorkerForm(BuildContext context, {Worker? worker}) async {
         joiningDate: joiningDate,
         dailyRate: rate,
         shiftHours: hours,
+        payType: payType,
+        monthlySalary: monthlySalary,
       );
       savedWorker = result.worker;
       if (context.mounted) {
@@ -512,6 +567,8 @@ Future<bool> showWorkerForm(BuildContext context, {Worker? worker}) async {
         email: email.isEmpty ? null : email,
         mobile: mobile,
         joiningDate: joiningDate,
+        payType: payType,
+        monthlySalary: monthlySalary,
       );
       savedWorker = worker;
       if (photoRemoved) {

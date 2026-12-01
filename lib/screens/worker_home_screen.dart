@@ -179,6 +179,30 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
+                        // Overall amount still to be received (after the
+                        // last clear). s.balance comes from Db.getBalance,
+                        // so this is the uncleared balance, not just this
+                        // month's figure.
+                        Card(
+                          color: Colors.teal.shade100,
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text('Remaining to receive',
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold)),
+                                Text(inr(s!.balance),
+                                    style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.bold)),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
                             IconButton(
@@ -213,7 +237,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
                                         fontWeight: FontWeight.bold)),
                                 const SizedBox(height: 8),
                                 _line('Present days',
-                                    '${s!.presentDays} days'),
+                                    '${s.presentDays} days'),
                                 _line('Absent days',
                                     '${s.absentDays} days'),
                                 _line('Overtime',

@@ -96,11 +96,11 @@ class _AuthScreenState extends State<AuthScreen> {
           // Set the notice BEFORE signing out: sign-out rebuilds the
           // login screen fresh, so an error set on this state is lost.
           AuthNotice.pending =
-              'No worker record found for this email. Ask your manager to add you first.';
+              'Worker not found. Ask your manager to add you first.';
           await _signOutQuietly();
           if (mounted) {
             setState(() => _error =
-                'No worker record found for this email. Ask your manager to add you first.');
+                'Worker not found. Ask your manager to add you first.');
           }
           return;
         }
@@ -111,24 +111,22 @@ class _AuthScreenState extends State<AuthScreen> {
         if (_selectedRole == 'worker' && role != 'worker') {
           // Set the notice BEFORE signing out: sign-out rebuilds the
           // login screen fresh, so an error set on this state is lost.
-          AuthNotice.pending =
-              'This email is not registered as a worker. Ask your manager to add you, or log in as a Manager.';
+          AuthNotice.pending = 'Worker not found. Invalid credentials.';
           await _signOutQuietly();
           if (mounted) {
-            setState(() => _error =
-                'This email is not registered as a worker. Ask your manager to add you, or log in as a Manager.');
+            setState(() =>
+                _error = 'Worker not found. Invalid credentials.');
           }
           return;
         }
         if (_selectedRole == 'manager' && role == 'worker') {
           // Set the notice BEFORE signing out: sign-out rebuilds the
           // login screen fresh, so an error set on this state is lost.
-          AuthNotice.pending =
-              'This account is a worker account. Select Worker to log in.';
+          AuthNotice.pending = 'Manager not found. Invalid credentials.';
           await _signOutQuietly();
           if (mounted) {
-            setState(() => _error =
-                'This account is a worker account. Select Worker to log in.');
+            setState(() =>
+                _error = 'Manager not found. Invalid credentials.');
           }
           return;
         }

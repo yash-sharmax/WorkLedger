@@ -16,6 +16,8 @@ class WorkersScreen extends StatefulWidget {
 
 class _WorkersScreenState extends State<WorkersScreen> {
   List<Worker> _workers = [];
+  // Overall uncleared balance per worker id (what is still to be paid).
+  Map<String, double> _remaining = {};
   bool _loading = true;
   String? _error;
   bool _busy = false;
@@ -38,8 +40,25 @@ class _WorkersScreenState extends State<WorkersScreen> {
       _error = null;
     });
     try {
-      final w = await Db.getWorkers();
-      if (mounted) setState(() => _workers = w);
+      final workers = await Db.getWorkers();
+      // One call for all active workers' overall balances. Inactive
+      // workers are not covered by getAllBalances, so fetch theirs
+      // individually (rare).
+      final balances = await Db.getAllBalances();
+      final remaining = <String, double>{
+        for (final b in balances) b.worker.id: b.balance
+      };
+      for (final worker in workers) {
+        if (!remaining.containsKey(worker.id)) {
+          remaining[worker.id] = (await Db.getBalance(worker)).balance;
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _workers = workers;
+          _remaining = remaining;
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _error =
@@ -141,7 +160,8 @@ class _WorkersScreenState extends State<WorkersScreen> {
                                     '${w.isActive ? '' : '  •  Inactive'}'
                                     '${w.email != null ? '\n${w.email}' : ''}'
                                     '${w.mobile != null && w.mobile!.isNotEmpty ? '  •  ${w.mobile}' : ''}'
-                                    '${w.joiningDate != null ? '\nJoined ${fmtDate(w.joiningDate!)}' : ''}'),
+                                    '${w.joiningDate != null ? '\nJoined ${fmtDate(w.joiningDate!)}' : ''}'
+                                    '\nRemaining ${inr(_remaining[w.id] ?? 0)}'),
                                 trailing: PopupMenuButton<String>(
                                   enabled: !_busy,
                                   onSelected: (v) async {

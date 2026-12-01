@@ -49,6 +49,9 @@ class _ReportScreenState extends State<ReportScreen> {
         final att = await Db.getAttendanceForWorker(w.id);
         final adv = await Db.getAdvancesForWorker(w.id);
         final pay = await Db.getPaymentsForWorker(w.id);
+        // Overall uncleared balance (after the last clear) — what is
+        // still to be paid. Distinct from this month's balance below.
+        final remaining = (await Db.getBalance(w)).balance;
         double hours = 0, ot = 0, gross = 0, advances = 0, paid = 0;
         for (final a in att) {
           if (a.workDate.isBefore(start) || a.workDate.isAfter(end)) continue;
@@ -68,7 +71,7 @@ class _ReportScreenState extends State<ReportScreen> {
           if (d.isBefore(start) || d.isAfter(end)) continue;
           paid += p.amount;
         }
-        rows.add(_Row(w, hours, ot, gross, advances, paid));
+        rows.add(_Row(w, hours, ot, gross, advances, paid, remaining));
       }
       if (mounted) {
         setState(() {
@@ -263,6 +266,8 @@ class _ReportScreenState extends State<ReportScreen> {
                                       _line("This month's balance",
                                           inr(r.gross - r.advances - r.paid),
                                           bold: true),
+                                      _line('Remaining', inr(r.remaining),
+                                          bold: true),
                                     ],
                                   ),
                                 ),
@@ -271,7 +276,7 @@ class _ReportScreenState extends State<ReportScreen> {
                             padding: EdgeInsets.all(8),
                             child: Text(
                               "Note: this month's balance = gross − advances − payments. "
-                              'See the Dashboard for the balance after the last clear.',
+                              'Remaining is the overall balance still to be paid after the last clear.',
                               style: TextStyle(
                                   color: Colors.grey, fontSize: 12),
                               textAlign: TextAlign.center,
@@ -314,6 +319,7 @@ class _Row {
   final double gross;
   final double advances;
   final double paid;
+  final double remaining;
   _Row(this.worker, this.hours, this.overtime, this.gross, this.advances,
-      this.paid);
+      this.paid, this.remaining);
 }

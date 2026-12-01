@@ -1,6 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Required to reach Supabase (login, data) over the network. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Camera for the worker photo "Take photo" option (image_picker).
+         The plugin requests this at runtime when the camera is used;
+         android:required="false" keeps the app installable on devices
+         without a camera. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
     <application
         android:label="Work Ledger"
         android:name="${applicationName}"

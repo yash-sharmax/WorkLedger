@@ -11,6 +11,7 @@ import '../cloudinary_service.dart';
 import '../config/cloudinary_config.dart';
 import '../data_service.dart';
 import '../models.dart';
+import '../photo_picker.dart';
 import '../widgets.dart';
 import 'worker_history_screen.dart';
 import 'workers_screen.dart';
@@ -187,9 +188,9 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
       );
       return;
     }
-    final picked = await pickFileBytes(
-      extensions: const ['jpg', 'jpeg', 'png'],
-    );
+    // Camera / Gallery chooser + square crop. Cancel at any step keeps
+    // the current photo; the photo stays optional.
+    final picked = await pickWorkerPhoto(context);
     if (picked == null) return;
     final (fileName, bytes) = picked;
     setState(() => _busy = true);

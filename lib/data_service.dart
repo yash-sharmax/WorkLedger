@@ -600,6 +600,39 @@ class Db {
     );
   }
 
+  /// Verify the signed-in user's current password by signing in again
+  /// with it. Throws ArgumentError('Current password is incorrect.')
+  /// when the credentials are rejected. Other failures (e.g. network)
+  /// are rethrown as-is. The password is never logged or stored.
+  static Future<void> verifyCurrentPassword(String currentPassword) async {
+    final email = _c.auth.currentUser?.email;
+    if (email == null || email.isEmpty) {
+      throw StateError('You are not signed in.');
+    }
+    try {
+      await _c.auth.signInWithPassword(
+          email: email, password: currentPassword);
+    } on AuthException catch (e) {
+      if (e.message.toLowerCase().contains('invalid login credentials')) {
+        throw ArgumentError('Current password is incorrect.');
+      }
+      rethrow;
+    }
+  }
+
+  /// Change password, but only after the current password has been
+  /// verified. The current password is never logged or stored.
+  static Future<void> changePasswordVerified({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (newPassword.length < 6) {
+      throw ArgumentError('The new password must be at least 6 characters.');
+    }
+    await verifyCurrentPassword(currentPassword);
+    await changePassword(newPassword);
+  }
+
   // ---------- Manager daily-hours grid ----------
   /// Excel-style data for one month: every worker with hours per day.
   static Future<List<MonthlyGridRow>> getMonthlyGrid(
@@ -640,5 +673,63 @@ class Db {
       ));
     }
     return rows;
+  }
+
+  // ---------- Worker history ----------
+  static Future<Worker?> getWorkerById(String id) async {
+    final row =
+        await _c.from('workers').select().eq('id', id).maybeSingle();
+    if (row == null) return null;
+    return Worker.fromMap(row);
+  }
+
+  /// True when [d] falls inside the given month (whole days, so
+  /// timestamps on the last day of the month still count).
+  static bool _inMonth(DateTime d, int year, int month) {
+    final start = DateTime(year, month, 1);
+    final next = DateTime(year, month + 1, 1);
+    return !d.isBefore(start) && d.isBefore(next);
+  }
+
+  /// One worker's advances for one month, newest first.
+  static Future<List<Advance>> getWorkerAdvances(
+    String workerId,
+    int year,
+    int month, {
+    bool asWorker = false,
+  }) async {
+    final all = await getAdvancesForWorker(workerId, asWorker: asWorker);
+    return all.where((a) => _inMonth(a.advanceDate, year, month)).toList();
+  }
+
+  /// One worker's payments (clears) for one month, newest first.
+  /// Scoped by the payment date (paid_at).
+  static Future<List<Payment>> getWorkerPayments(
+    String workerId,
+    int year,
+    int month, {
+    bool asWorker = false,
+  }) async {
+    final all = await getPaymentsForWorker(workerId, asWorker: asWorker);
+    return all.where((p) => _inMonth(p.paidAt, year, month)).toList();
+  }
+
+  /// One worker's full month: attendance, advances and payments.
+  static Future<WorkerMonthDetail> getWorkerMonthDetail(
+    String workerId,
+    int year,
+    int month, {
+    bool asWorker = false,
+  }) async {
+    final att = await getAttendanceForWorker(workerId, asWorker: asWorker);
+    final adv = await getAdvancesForWorker(workerId, asWorker: asWorker);
+    final pay = await getPaymentsForWorker(workerId, asWorker: asWorker);
+    return WorkerMonthDetail(
+      attendance:
+          att.where((a) => _inMonth(a.workDate, year, month)).toList(),
+      advances:
+          adv.where((a) => _inMonth(a.advanceDate, year, month)).toList(),
+      payments: pay.where((p) => _inMonth(p.paidAt, year, month)).toList(),
+    );
   }
 }

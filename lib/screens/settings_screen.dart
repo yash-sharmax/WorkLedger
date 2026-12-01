@@ -19,8 +19,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _saving = false;
   String? _error;
 
+  final _currentPass = TextEditingController();
   final _newPass = TextEditingController();
   final _confirmPass = TextEditingController();
+  bool _showCurrent = false;
   bool _showNew = false;
   bool _showConfirm = false;
   bool _changing = false;
@@ -34,6 +36,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   void dispose() {
+    _currentPass.dispose();
     _newPass.dispose();
     _confirmPass.dispose();
     super.dispose();
@@ -78,6 +81,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _changePassword() async {
+    if (_currentPass.text.isEmpty) {
+      showMessage(context, 'Enter your current password.', isError: true);
+      return;
+    }
     final np = _newPass.text;
     if (np.length < 6) {
       showMessage(context, 'The new password must be at least 6 characters.',
@@ -91,7 +98,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     setState(() => _changing = true);
     try {
-      await Db.changePassword(np);
+      await Db.changePasswordVerified(
+        currentPassword: _currentPass.text,
+        newPassword: np,
+      );
+      _currentPass.clear();
       _newPass.clear();
       _confirmPass.clear();
       if (mounted) showMessage(context, 'Password changed');
@@ -178,6 +189,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const Text('Change Password',
                             style: TextStyle(
                                 fontSize: 16, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _currentPass,
+                          obscureText: !_showCurrent,
+                          decoration: InputDecoration(
+                            labelText: 'Current password',
+                            border: const OutlineInputBorder(),
+                            prefixIcon: const Icon(Icons.lock),
+                            suffixIcon: IconButton(
+                              icon: Icon(_showCurrent
+                                  ? Icons.visibility_off
+                                  : Icons.visibility),
+                              onPressed: () => setState(
+                                  () => _showCurrent = !_showCurrent),
+                            ),
+                          ),
+                        ),
                         const SizedBox(height: 12),
                         TextField(
                           controller: _newPass,

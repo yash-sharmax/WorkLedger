@@ -219,6 +219,20 @@ class MonthlyGridRow {
   });
 }
 
+/// One month of one worker's full history: attendance, advances and
+/// payments (clears). Used by the manager's worker history screen.
+class WorkerMonthDetail {
+  final List<AttendanceRow> attendance;
+  final List<Advance> advances;
+  final List<Payment> payments;
+
+  WorkerMonthDetail({
+    required this.attendance,
+    required this.advances,
+    required this.payments,
+  });
+}
+
 String fmtDateTime(DateTime d) =>
     '${fmtDate(d)} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 

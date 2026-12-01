@@ -125,13 +125,35 @@ class Db {
         : (metaName is String && metaName.trim().isNotEmpty)
             ? metaName.trim()
             : user.email?.split('@').first ?? '';
-    await _c.from('profiles').upsert({
-      'id': user.id,
-      'email': email,
-      'display_name': name,
-      'role': role,
-      'worker_id': workerId,
-    });
+    // Only write a profiles row for a worker, or update one that
+    // already exists. A manager whose account was deleted in-app must
+    // NOT get a fresh profile row on the next sign-in: the delete does
+    // remove the row, but every sign-in runs this method, and the old
+    // unconditional upsert recreated it at once (live test #3: the
+    // profile "survived" the delete). The login itself still works
+    // after a delete — GoTrue refuses self-delete — but the deleted
+    // profile must stay deleted. Managers without a row lose nothing:
+    // getMyProfile and getMyRole fall back to auth metadata / email.
+    bool writeProfile = role == 'worker';
+    if (!writeProfile) {
+      try {
+        final existing = await _c
+            .from('profiles')
+            .select('id')
+            .eq('id', user.id)
+            .maybeSingle();
+        writeProfile = existing != null;
+      } catch (_) {}
+    }
+    if (writeProfile) {
+      await _c.from('profiles').upsert({
+        'id': user.id,
+        'email': email,
+        'display_name': name,
+        'role': role,
+        'worker_id': workerId,
+      });
+    }
     return role;
   }
 
@@ -215,45 +237,60 @@ class Db {
   /// delete runs before the other data deletes, so a linked login
   /// (enforced by the profiles.worker_id foreign key) refuses the
   /// whole operation before any data is lost.
-  static Future<void> deleteManagerAccount() async {
+  ///
+  /// The refusal cannot tell a live login from a stale one: the client
+  /// cannot read auth.users, so a worker whose login was already
+  /// removed in the dashboard still leaves a stale auth_user_id on
+  /// their worker row and the refusal would block the manager forever
+  /// (live test #3, step 4). The escape hatch is [force]: with
+  /// force=true the refusal checks are skipped and the worker rows are
+  /// deleted along with everything else. The UI must warn the manager
+  /// first — those logins are left orphaned (signed in to an empty
+  /// account) and an admin must remove them in the dashboard.
+  static const linkedLoginsRefusal =
+      'Some workers still have login accounts linked to them. Ask those workers to delete their accounts first, then try again.';
+
+  static Future<void> deleteManagerAccount({bool force = false}) async {
     final myUid = uid;
-    const refusal =
-        'Some workers still have login accounts linked to them. Ask those workers to delete their accounts first, then try again.';
+    const refusal = linkedLoginsRefusal;
     // 1. Reliable check: any of my workers still has a linked login?
+    // Skipped when force=true (see the doc comment above).
     bool hasLinked = false;
-    try {
-      final List linked = await _c
-          .from('workers')
-          .select('id')
-          .eq('owner_id', myUid)
-          .not('auth_user_id', 'is', null)
-          .limit(1);
-      hasLinked = linked.isNotEmpty;
-    } catch (_) {
-      // Column not present yet (migration not run) — fall through to
-      // the profiles check below.
-    }
-    if (!hasLinked) {
-      // Fallback check: any worker profile linked to one of my
-      // workers? (Profiles RLS is owner-only, so this may return
-      // nothing even when links exist — the workers delete below is
-      // the real enforcement.)
-      final myWorkers =
-          await _c.from('workers').select('id').eq('owner_id', myUid);
-      final ids = (myWorkers as List)
-          .map((e) => (e as Map)['id'] as String)
-          .toList();
-      if (ids.isNotEmpty) {
+    if (!force) {
+      try {
         final List linked = await _c
-            .from('profiles')
+            .from('workers')
             .select('id')
-            .inFilter('worker_id', ids)
+            .eq('owner_id', myUid)
+            .not('auth_user_id', 'is', null)
             .limit(1);
         hasLinked = linked.isNotEmpty;
+      } catch (_) {
+        // Column not present yet (migration not run) — fall through to
+        // the profiles check below.
       }
-    }
-    if (hasLinked) {
-      throw ArgumentError(refusal);
+      if (!hasLinked) {
+        // Fallback check: any worker profile linked to one of my
+        // workers? (Profiles RLS is owner-only, so this may return
+        // nothing even when links exist — the workers delete below is
+        // the real enforcement.)
+        final myWorkers =
+            await _c.from('workers').select('id').eq('owner_id', myUid);
+        final ids = (myWorkers as List)
+            .map((e) => (e as Map)['id'] as String)
+            .toList();
+        if (ids.isNotEmpty) {
+          final List linked = await _c
+              .from('profiles')
+              .select('id')
+              .inFilter('worker_id', ids)
+              .limit(1);
+          hasLinked = linked.isNotEmpty;
+        }
+      }
+      if (hasLinked) {
+        throw ArgumentError(refusal);
+      }
     }
     // 2. Delete the workers FIRST. A linked login refuses this delete
     // (foreign key), and nothing else has been touched yet.
@@ -694,6 +731,39 @@ class Db {
   }
 
   // ---------- Manager daily-hours grid ----------
+  /// Months (year + month) that have any record at all — attendance,
+  /// an advance, or a payment — oldest first. Used by the Download
+  /// Report picker so the manager only sees months worth exporting.
+  static Future<List<DateTime>> getMonthsWithData() async {
+    final keys = <String>{};
+    void add(String raw) {
+      final d = DateTime.parse(raw);
+      keys.add('${d.year}-${d.month}');
+    }
+
+    final att =
+        await _c.from('attendance').select('work_date').eq('owner_id', uid);
+    for (final e in (att as List)) {
+      add((e as Map<String, dynamic>)['work_date'] as String);
+    }
+    final adv =
+        await _c.from('advances').select('advance_date').eq('owner_id', uid);
+    for (final e in (adv as List)) {
+      add((e as Map<String, dynamic>)['advance_date'] as String);
+    }
+    final pay =
+        await _c.from('payments').select('paid_at').eq('owner_id', uid);
+    for (final e in (pay as List)) {
+      add((e as Map<String, dynamic>)['paid_at'] as String);
+    }
+    final out = keys.map((k) {
+      final p = k.split('-');
+      return DateTime(int.parse(p[0]), int.parse(p[1]));
+    }).toList()
+      ..sort();
+    return out;
+  }
+
   /// Excel-style data for one month: every worker with hours per day.
   static Future<List<MonthlyGridRow>> getMonthlyGrid(
       int year, int month) async {

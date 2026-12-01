@@ -227,22 +227,33 @@ class DeleteAccountScreen extends StatefulWidget {
 
 class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   bool _deleting = false;
+  // Shown after the linked-logins refusal: the manager gets a warned
+  // second path that deletes the worker records too (see below).
+  bool _showForceOption = false;
 
   String get _warning => widget.isManager
       ? 'This permanently deletes all your workers, attendance, advances, payments and settings. This cannot be undone.'
       : 'Your login can only be removed by your manager or an admin. Your work records stay with your manager.';
 
-  Future<void> _deleteAccount() async {
+  String get _forceWarning =>
+      'Some workers still have login accounts linked to them. Deleting anyway removes their worker records too, and their logins will be left with no data. Ask an admin to remove those logins from the Supabase dashboard afterwards. This cannot be undone.';
+
+  Future<void> _deleteAccount({bool force = false}) async {
     final yes = await confirmDelete(
       context,
-      title: 'Delete account?',
-      message: _warning,
+      title: force ? 'Delete everything anyway?' : 'Delete account?',
+      message: force ? _forceWarning : _warning,
     );
     if (!yes) return;
     setState(() => _deleting = true);
     try {
       if (widget.isManager) {
-        await Db.deleteManagerAccount();
+        // force=true skips the linked-logins refusal (the escape hatch
+        // for stale links: a worker whose login was already removed in
+        // the dashboard still leaves auth_user_id on their row, and
+        // the client cannot tell the login is gone). The manager has
+        // already confirmed twice with the warning above.
+        await Db.deleteManagerAccount(force: force);
         // All data is deleted. The login itself cannot be removed
         // from the app (this project's GoTrue refuses self-delete),
         // so the note survives the sign-out rebuild and shows on the
@@ -270,7 +281,18 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
     } catch (e) {
-      if (mounted) showMessage(context, friendlyError(e), isError: true);
+      if (mounted) {
+        // Linked-logins refusal: keep the message, and offer the
+        // warned "delete anyway" path below instead of leaving the
+        // manager stuck (the refusal cannot tell a live login from a
+        // stale one left by a dashboard deletion).
+        if (widget.isManager &&
+            e is ArgumentError &&
+            e.message == Db.linkedLoginsRefusal) {
+          setState(() => _showForceOption = true);
+        }
+        showMessage(context, friendlyError(e), isError: true);
+      }
     } finally {
       if (mounted) setState(() => _deleting = false);
     }
@@ -322,6 +344,50 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                 ),
               ),
             ),
+            if (widget.isManager && _showForceOption) ...[
+              const SizedBox(height: 12),
+              Card(
+                color: Colors.red.shade50,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Still blocked by linked logins?',
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.red)),
+                      const SizedBox(height: 4),
+                      Text(
+                        _forceWarning,
+                        style:
+                            const TextStyle(color: Colors.grey, fontSize: 12),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                              backgroundColor: Colors.red),
+                          onPressed: _deleting
+                              ? null
+                              : () => _deleteAccount(force: true),
+                          child: _deleting
+                              ? const SizedBox(
+                                  height: 18,
+                                  width: 18,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2))
+                              : const Text(
+                                  'Delete workers and my account anyway'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

@@ -38,6 +38,9 @@ dependencies:
   # Plain HTTP calls to the GoTrue signup endpoint (used to create a
   # worker's login account without ever touching the manager's session).
   http: ^1.2.0
+  # Spreadsheet export for the manager's Download Report (one sheet per
+  # month). Web download uses dart:html, no extra download package.
+  excel: ^4.0.6
 
 dev_dependencies:
   flutter_test:
@@ -60,6 +63,10 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # App icon (green ledger) used as the login-screen logo.
+  assets:
+    - assets/app-icon.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

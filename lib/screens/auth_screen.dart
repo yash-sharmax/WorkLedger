@@ -220,8 +220,11 @@ class _AuthScreenState extends State<AuthScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.account_balance_wallet,
-                    size: 64, color: Colors.teal),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.asset('assets/app-icon.png',
+                      width: 72, height: 72),
+                ),
                 const SizedBox(height: 12),
                 const Text('Work Ledger',
                     style:

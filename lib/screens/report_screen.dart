@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../data_service.dart';
 import '../models.dart';
 import '../widgets.dart';
+import 'export_screen.dart';
 
 class ReportScreen extends StatefulWidget {
   // Bumped by HomeShell whenever this tab is selected; the screen reloads
@@ -167,6 +168,18 @@ class _ReportScreenState extends State<ReportScreen> {
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 12),
                         children: [
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                    builder: (_) => const ExportScreen()),
+                              ),
+                              icon: const Icon(Icons.download),
+                              label: const Text('Download Report'),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
                           Card(
                             color: Colors.teal.shade50,
                             child: Padding(

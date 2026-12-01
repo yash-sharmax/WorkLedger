@@ -7,6 +7,7 @@ import 'widgets.dart';
 import 'screens/auth_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/hajiri_screen.dart';
+import 'screens/profile_screen.dart';
 import 'screens/workers_screen.dart';
 import 'screens/payments_screen.dart';
 import 'screens/report_screen.dart';
@@ -182,6 +183,13 @@ class _HomeShellState extends State<HomeShell> {
         title: Text(_titles[_index]),
         actions: [
           IconButton(
+            icon: const Icon(Icons.person),
+            tooltip: 'My Profile',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ProfileScreen()),
+            ),
+          ),
+          IconButton(
             icon: const Icon(Icons.settings),
             tooltip: 'Settings',
             onPressed: () => Navigator.of(context).push(
@@ -192,6 +200,7 @@ class _HomeShellState extends State<HomeShell> {
             icon: const Icon(Icons.logout),
             tooltip: 'Logout',
             onPressed: () async {
+              if (!await confirmLogout(context)) return;
               try {
                 await Supabase.instance.client.auth.signOut();
               } catch (_) {

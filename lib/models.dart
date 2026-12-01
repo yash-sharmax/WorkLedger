@@ -14,6 +14,8 @@ class Worker {
   // time; null for workers created before the column existed (until
   // the migration backfills it or the worker signs in once).
   final String? authUserId;
+  // Profile photo URL (Cloudinary). Optional; null means no photo.
+  final String? photoUrl;
 
   Worker({
     required this.id,
@@ -26,6 +28,7 @@ class Worker {
     this.mobile,
     this.joiningDate,
     this.authUserId,
+    this.photoUrl,
   });
 
   factory Worker.fromMap(Map<String, dynamic> m) => Worker(
@@ -41,6 +44,7 @@ class Worker {
             ? null
             : DateTime.parse(m['joining_date'] as String),
         authUserId: m['auth_user_id'] as String?,
+        photoUrl: m['photo_url'] as String?,
       );
 
   /// Hourly rate = daily rate / shift hours.
@@ -143,9 +147,68 @@ class UserProfile {
   final String name;
   final String email;
   final String role; // 'manager' or 'worker'
+  final String? mobile;
 
-  UserProfile({required this.name, required this.email, required this.role});
+  UserProfile(
+      {required this.name,
+      required this.email,
+      required this.role,
+      this.mobile});
 }
+
+/// One document stored for a worker (e.g. Aadhaar). The file itself
+/// lives on Cloudinary; only its URL is stored here.
+class WorkerDocument {
+  final String id;
+  final String workerId;
+  final String docType; // 'aadhaar', 'pan', 'other'
+  final String fileUrl;
+  final DateTime uploadedAt;
+
+  WorkerDocument({
+    required this.id,
+    required this.workerId,
+    required this.docType,
+    required this.fileUrl,
+    required this.uploadedAt,
+  });
+
+  factory WorkerDocument.fromMap(Map<String, dynamic> m) => WorkerDocument(
+        id: m['id'] as String,
+        workerId: m['worker_id'] as String,
+        docType: (m['doc_type'] as String?) ?? 'other',
+        fileUrl: m['file_url'] as String,
+        uploadedAt: DateTime.parse(m['uploaded_at'] as String),
+      );
+
+  String get displayType {
+    switch (docType) {
+      case 'aadhaar':
+        return 'Aadhaar Card';
+      case 'pan':
+        return 'PAN Card';
+      default:
+        return 'Document';
+    }
+  }
+}
+
+/// Strip spaces / dashes / country code from a typed mobile number, so
+/// '98268 75811', '+91 9826875811' and '09826875811' all become
+/// '9826875811'.
+String normalizeMobile(String raw) {
+  var digits = raw.replaceAll(RegExp(r'\D'), '');
+  if (digits.length == 12 && digits.startsWith('91')) {
+    digits = digits.substring(2);
+  } else if (digits.length == 11 && digits.startsWith('0')) {
+    digits = digits.substring(1);
+  }
+  return digits;
+}
+
+/// Indian mobile: exactly 10 digits, starting with 6–9.
+bool isValidIndianMobile(String raw) =>
+    RegExp(r'^[6-9][0-9]{9}$').hasMatch(normalizeMobile(raw));
 
 /// Balance summary for one worker, computed with the CLEAR & RESET rule:
 /// only attendance/advances AFTER the last cleared_through_date count.

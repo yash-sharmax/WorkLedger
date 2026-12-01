@@ -1,9 +1,12 @@
 // Workers: list, add, edit, deactivate, delete.
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import '../cloudinary_service.dart';
 import '../data_service.dart';
 import '../models.dart';
 import '../widgets.dart';
-import 'worker_history_screen.dart';
+import 'worker_profile_screen.dart';
 
 class WorkersScreen extends StatefulWidget {
   // Bumped by HomeShell whenever this tab is selected; the screen reloads
@@ -140,15 +143,12 @@ class _WorkersScreenState extends State<WorkersScreen> {
                                   await Navigator.of(context).push(
                                     MaterialPageRoute(
                                       builder: (_) =>
-                                          WorkerHistoryScreen(worker: w),
+                                          WorkerProfileScreen(worker: w),
                                     ),
                                   );
                                   await _load();
                                 },
-                                leading: CircleAvatar(
-                                    child: Text(w.name.isNotEmpty
-                                        ? w.name[0].toUpperCase()
-                                        : '?')),
+                                leading: workerAvatar(w),
                                 title: Text(w.name,
                                     style: TextStyle(
                                         decoration: w.isActive
@@ -221,6 +221,12 @@ Future<bool> showWorkerForm(BuildContext context, {Worker? worker}) async {
       text: worker != null ? worker.dailyRate.toStringAsFixed(0) : '');
   final hoursC = TextEditingController(
       text: '${worker?.shiftHours ?? settings.defaultShiftHours}');
+  // Optional photo: picked bytes are kept here and uploaded only after
+  // the worker is saved, so a failed upload never blocks creating the
+  // worker.
+  Uint8List? photoBytes;
+  String? photoName;
+  bool photoRemoved = false;
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => StatefulBuilder(
@@ -232,6 +238,67 @@ Future<bool> showWorkerForm(BuildContext context, {Worker? worker}) async {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Row(
+                  children: [
+                    if (photoBytes != null)
+                      CircleAvatar(
+                        radius: 28,
+                        backgroundImage: MemoryImage(photoBytes!),
+                      )
+                    else if (worker?.photoUrl != null && !photoRemoved)
+                      workerAvatar(worker!, radius: 28)
+                    else
+                      const CircleAvatar(
+                        radius: 28,
+                        child: Icon(Icons.person),
+                      ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Photo (optional)',
+                              style: TextStyle(fontWeight: FontWeight.bold)),
+                          Row(
+                            children: [
+                              TextButton(
+                                onPressed: () async {
+                                  final picked = await pickFileBytes(
+                                    extensions: const [
+                                      'jpg',
+                                      'jpeg',
+                                      'png'
+                                    ],
+                                  );
+                                  if (picked == null) return;
+                                  setDialog(() {
+                                    photoName = picked.$1;
+                                    photoBytes = picked.$2;
+                                    photoRemoved = false;
+                                  });
+                                },
+                                child: const Text('Choose photo'),
+                              ),
+                              if (photoBytes != null ||
+                                  (worker?.photoUrl != null &&
+                                      !photoRemoved))
+                                TextButton(
+                                  onPressed: () => setDialog(() {
+                                    photoBytes = null;
+                                    photoName = null;
+                                    photoRemoved = true;
+                                  }),
+                                  child: const Text('Remove',
+                                      style: TextStyle(color: Colors.red)),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 TextFormField(
                   controller: nameC,
                   decoration: const InputDecoration(labelText: 'Name'),
@@ -243,10 +310,11 @@ Future<bool> showWorkerForm(BuildContext context, {Worker? worker}) async {
                 TextFormField(
                   controller: emailC,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email'),
+                  decoration: const InputDecoration(
+                      labelText: 'Email (optional)'),
                   validator: (v) {
                     final e = (v ?? '').trim();
-                    if (e.isEmpty || !e.contains('@')) {
+                    if (e.isNotEmpty && !e.contains('@')) {
                       return 'Enter a valid email address';
                     }
                     return null;
@@ -256,7 +324,13 @@ Future<bool> showWorkerForm(BuildContext context, {Worker? worker}) async {
                   controller: mobileC,
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(
-                      labelText: 'Mobile number (optional)'),
+                      labelText: 'Mobile number (required)'),
+                  validator: (v) {
+                    if (!isValidIndianMobile(v ?? '')) {
+                      return 'Enter a valid 10-digit mobile number';
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -283,7 +357,7 @@ Future<bool> showWorkerForm(BuildContext context, {Worker? worker}) async {
                 ),
                 if (worker == null)
                   const Text(
-                    "The worker's login password will be the joining date (e.g. 01012026). The login account is created as soon as you save.",
+                    'The worker logs in with their mobile number and joining date (e.g. 01012026). The login account is created as soon as you save. Email is optional — only the mobile number is needed.',
                     style: TextStyle(color: Colors.grey, fontSize: 12),
                   ),
                 TextFormField(
@@ -338,20 +412,22 @@ Future<bool> showWorkerForm(BuildContext context, {Worker? worker}) async {
   final rate = double.parse(rateC.text.trim());
   final hours = int.parse(hoursC.text.trim());
   try {
+    Worker savedWorker;
     if (worker == null) {
       final result = await Db.createWorker(
         name: name,
-        email: email,
-        mobile: mobile.isEmpty ? null : mobile,
+        email: email.isEmpty ? null : email,
+        mobile: mobile,
         joiningDate: joiningDate,
         dailyRate: rate,
         shiftHours: hours,
       );
+      savedWorker = result.worker;
       if (context.mounted) {
         showMessage(
           context,
           result.authCreated
-              ? 'Worker added. Login account created — the password is the joining date (${ddmmyyyy(joiningDate)}).'
+              ? 'Worker added. Login account created — they log in with mobile ${normalizeMobile(mobile)} and joining date ${ddmmyyyy(joiningDate)} as the password.'
               : 'Worker added, but ${result.authError ?? 'the login account could not be created.'}',
           isError: !result.authCreated,
         );
@@ -362,11 +438,34 @@ Future<bool> showWorkerForm(BuildContext context, {Worker? worker}) async {
         name,
         rate,
         hours,
-        email: email,
-        mobile: mobile.isEmpty ? null : mobile,
+        email: email.isEmpty ? null : email,
+        mobile: mobile,
         joiningDate: joiningDate,
       );
+      savedWorker = worker;
+      if (photoRemoved) {
+        await Db.updateWorkerPhoto(worker, null);
+      }
       if (context.mounted) showMessage(context, 'Worker updated');
+    }
+    // Optional photo: uploaded only after the worker exists, so a
+    // failed upload never blocks creating or updating the worker.
+    if (photoBytes != null) {
+      try {
+        final url = await CloudinaryService.uploadDocument(
+          bytes: photoBytes!,
+          fileName: photoName ?? 'photo.jpg',
+        );
+        await Db.updateWorkerPhoto(savedWorker, url);
+      } catch (e) {
+        if (context.mounted) {
+          showMessage(
+            context,
+            'Worker saved, but the photo could not be uploaded: ${friendlyError(e)}',
+            isError: true,
+          );
+        }
+      }
     }
     return true;
   } catch (e) {

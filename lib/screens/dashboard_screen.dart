@@ -15,6 +15,7 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   List<WorkerBalance> _balances = [];
+  String _managerName = '';
   bool _loading = true;
   String? _error;
 
@@ -37,7 +38,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
     try {
       final b = await Db.getAllBalances();
-      if (mounted) setState(() => _balances = b);
+      String name = '';
+      try {
+        name = (await Db.getMyProfile()).name;
+      } catch (_) {}
+      if (mounted) {
+        setState(() {
+          _balances = b;
+          _managerName = name;
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _error =
@@ -46,6 +56,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// Time-based greeting (device local time — IST on the manager's
+  /// phone). "Good morning, `<name>`" / afternoon / evening.
+  String get _greeting {
+    final hour = DateTime.now().hour;
+    final when =
+        hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+    return _managerName.isEmpty ? when : '$when, $_managerName';
   }
 
   @override
@@ -66,6 +85,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: ListView(
                   padding: const EdgeInsets.all(12),
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
+                      child: Text(
+                        _greeting,
+                        style: const TextStyle(
+                            fontSize: 22, fontWeight: FontWeight.bold),
+                      ),
+                    ),
                     Card(
                       color: Colors.teal.shade50,
                       child: Padding(

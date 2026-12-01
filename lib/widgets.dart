@@ -1,6 +1,11 @@
 // Shared UI helpers: responsive centering, error views, SnackBars,
 // delete confirmations, and friendly error text. Used by every screen.
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
+import 'models.dart';
 
 /// Caps content width on wide screens (tablets / desktops) while letting
 /// it use the full width on phones. Passes bounded height through, so it
@@ -127,10 +132,73 @@ Future<bool> confirmDelete(
   return yes == true;
 }
 
-/// Turns an exception into a short user-facing message. Validation errors
-/// (ArgumentError) are shown as-is; everything else becomes a generic
-/// message so technical details are never shown on screen.
+/// Confirm dialog shown before every logout. Returns true when the
+/// user confirmed. Use [confirmAndSignOut] to sign out after confirming.
+Future<bool> confirmLogout(BuildContext context) async {
+  final yes = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Log out?'),
+      content: const Text('You will need to log in again to continue.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(c, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(c, true),
+          child: const Text('Log out'),
+        ),
+      ],
+    ),
+  );
+  return yes == true;
+}
+
+/// Turns an exception into a short user-facing message. Validation
+/// errors (ArgumentError) and user-facing errors (StateError, e.g. from
+/// the Cloudinary upload) are shown as-is; everything else becomes a
+/// generic message so technical details are never shown on screen.
 String friendlyError(Object e) {
   if (e is ArgumentError) return e.message.toString();
+  if (e is StateError) return e.message.toString();
   return 'Something went wrong. Please check your connection and try again.';
+}
+
+/// Opens the system file picker and returns the picked file's name and
+/// bytes, or null when the user cancels. [extensions] limits the
+/// selectable file types (for example ['jpg', 'jpeg', 'png'] for a photo,
+/// or ['jpg', 'jpeg', 'png', 'pdf'] for a document). Works on web and
+/// mobile: the bytes are read from the picked file.
+Future<(String, Uint8List)?> pickFileBytes({
+  required List<String> extensions,
+}) async {
+  final file = await FilePicker.pickFile(
+    type: FileType.custom,
+    allowedExtensions: extensions,
+  );
+  if (file == null) return null;
+  final bytes = await file.readAsBytes();
+  return (file.name, bytes);
+}
+
+/// A worker's avatar: their profile photo when one was uploaded, the
+/// first letter of their name otherwise (also the fallback when the
+/// photo fails to load).
+Widget workerAvatar(Worker w, {double radius = 20}) {
+  final url = w.photoUrl;
+  final initial = w.name.isNotEmpty ? w.name[0].toUpperCase() : '?';
+  if (url == null || url.isEmpty) {
+    return CircleAvatar(radius: radius, child: Text(initial));
+  }
+  return ClipOval(
+    child: Image.network(
+      url,
+      width: radius * 2,
+      height: radius * 2,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) =>
+          CircleAvatar(radius: radius, child: Text(initial)),
+    ),
+  );
 }

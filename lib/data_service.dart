@@ -74,15 +74,29 @@ class Db {
 
   // ---------- Roles ----------
   /// After any sign-in / sign-up: link the signed-in user to their worker
-  /// row (matched by login email) or mark them as a manager. Creates or
-  /// updates the profiles row with the role. Returns the role.
+  /// row (matched by login account id first, then by login email) or mark
+  /// them as a manager. Creates or updates the profiles row with the
+  /// role. Returns the role.
   static Future<String> linkWorkerAccount({String? displayName}) async {
     final user = _c.auth.currentUser;
     if (user == null) return 'manager';
     final email = (user.email ?? '').trim().toLowerCase();
     String role = 'manager';
     String? workerId;
-    if (email.isNotEmpty) {
+    // Match by the login account id first: mobile-only workers have no
+    // email on their worker row, so an email match can never find them.
+    try {
+      final row = await _c
+          .from('workers')
+          .select('id')
+          .eq('auth_user_id', user.id)
+          .maybeSingle();
+      if (row != null) {
+        role = 'worker';
+        workerId = (row as Map)['id'] as String;
+      }
+    } catch (_) {}
+    if (workerId == null && email.isNotEmpty) {
       try {
         final row = await _c
             .from('workers')
@@ -180,10 +194,26 @@ class Db {
     await _c.auth.updateUser(UserAttributes(password: newPassword));
   }
 
-  /// The signed-in worker's own worker row (matched by login email).
+  /// The signed-in worker's own worker row. Preferred match is the
+  /// profiles row (it links the login to its worker row), which works
+  /// for mobile-only workers too; the login-email match is the fallback
+  /// for workers created with an email.
   static Future<Worker?> getMyWorkerRow() async {
     final user = _c.auth.currentUser;
-    final email = (user?.email ?? '').trim().toLowerCase();
+    if (user == null) return null;
+    try {
+      final p = await _c
+          .from('profiles')
+          .select('worker_id')
+          .eq('id', user.id)
+          .maybeSingle();
+      final wid = (p as Map?)?['worker_id'] as String?;
+      if (wid != null && wid.isNotEmpty) {
+        final w = await getWorkerById(wid);
+        if (w != null) return w;
+      }
+    } catch (_) {}
+    final email = (user.email ?? '').trim().toLowerCase();
     if (email.isEmpty) return null;
     final row = await _c
         .from('workers')
@@ -194,23 +224,49 @@ class Db {
     return Worker.fromMap(row);
   }
 
+  /// Mobile + joining-date worker login. The check runs in the
+  /// SECURITY DEFINER function verify_worker_login, which returns the
+  /// worker's login email ONLY on an exact match — a wrong guess returns
+  /// nothing, and anonymous callers can never list workers. Returns the
+  /// login email on success, null otherwise.
+  static Future<String?> verifyWorkerLogin({
+    required String mobile,
+    required String joiningDate,
+  }) async {
+    final cleanMobile = normalizeMobile(mobile);
+    final cleanDate = joiningDate.replaceAll(RegExp(r'\D'), '');
+    if (!isValidIndianMobile(cleanMobile) || cleanDate.length != 8) {
+      return null;
+    }
+    final res = await _c.rpc('verify_worker_login', params: {
+      'p_mobile': cleanMobile,
+      'p_joining_date': cleanDate,
+    });
+    final rows = res as List?;
+    if (rows == null || rows.isEmpty) return null;
+    return (rows.first as Map)['login_email'] as String?;
+  }
+
   // ---------- Account ----------
-  /// The signed-in user's own profile (name, email, role). Falls back to
-  /// the auth metadata / email when no profiles row exists yet.
+  /// The signed-in user's own profile (name, email, role, mobile).
+  /// Falls back to the auth metadata / email when no profiles row
+  /// exists yet.
   static Future<UserProfile> getMyProfile() async {
     final user = _c.auth.currentUser;
     final email = (user?.email ?? '').trim().toLowerCase();
     String name = '';
     String role = 'manager';
+    String? mobile;
     try {
       final row = await _c
           .from('profiles')
-          .select('display_name, email, role')
+          .select('display_name, email, role, mobile')
           .eq('id', uid)
           .maybeSingle();
       if (row != null) {
         name = ((row as Map)['display_name'] as String?) ?? '';
         role = ((row as Map)['role'] as String?) ?? 'manager';
+        mobile = (row as Map)['mobile'] as String?;
       }
     } catch (_) {}
     if (name.isEmpty) {
@@ -218,7 +274,38 @@ class Db {
       if (meta is String) name = meta.trim();
     }
     if (name.isEmpty && email.isNotEmpty) name = email.split('@').first;
-    return UserProfile(name: name, email: email, role: role);
+    return UserProfile(name: name, email: email, role: role, mobile: mobile);
+  }
+
+  /// Update the signed-in user's own profile: name and mobile. The
+  /// name is also kept in the auth metadata, so the dashboard greeting
+  /// works even before a profiles row exists. (A profiles row is only
+  /// created here from the Profile screen — never on sign-in — so a
+  /// deleted profile is never resurrected by logging in.)
+  static Future<void> updateMyProfile({
+    required String name,
+    String? mobile,
+  }) async {
+    final cleanName = name.trim();
+    if (cleanName.length < 2) {
+      throw ArgumentError('Please enter your full name.');
+    }
+    final cleanMobile =
+        (mobile ?? '').trim().isEmpty ? null : normalizeMobile(mobile!);
+    if (cleanMobile != null && !isValidIndianMobile(cleanMobile)) {
+      throw ArgumentError('Enter a valid 10-digit mobile number.');
+    }
+    final role = await getMyRole();
+    await _c.from('profiles').upsert({
+      'id': uid,
+      'email': _c.auth.currentUser?.email ?? '',
+      'display_name': cleanName,
+      'mobile': cleanMobile,
+      'role': role,
+    });
+    await _c.auth.updateUser(
+      UserAttributes(data: {'display_name': cleanName}),
+    );
   }
 
   /// Manager: delete ALL owned app data. The login account itself
@@ -333,42 +420,71 @@ class Db {
   }
 
   /// Create a worker AND their login account immediately.
-  /// The worker row is saved first and is kept even if the account
-  /// creation fails (the result says why). The login password is the
-  /// joining date in DDMMYYYY form. The account is created with a plain
-  /// HTTP call to GoTrue, so the manager's own session is never touched.
-  /// The password is never logged or stored anywhere.
+  /// Email is OPTIONAL; the mobile number is REQUIRED (it is the
+  /// worker's login identifier). The worker row is saved first and is
+  /// kept even if the account creation fails (the result says why).
+  /// The login password is the joining date in DDMMYYYY form. The
+  /// account is created with a plain HTTP call to GoTrue, so the
+  /// manager's own session is never touched. When the worker has no
+  /// email, the login account uses a generated address
+  /// (`w<mobile>@workledger.local`) — it never receives mail; the worker
+  /// logs in with mobile number + joining date. The password is never
+  /// logged or stored anywhere.
   static Future<WorkerCreateResult> createWorker({
     required String name,
-    required String email,
-    String? mobile,
+    String? email,
+    required String mobile,
     required DateTime joiningDate,
     required double dailyRate,
     required int shiftHours,
+    String? photoUrl,
   }) async {
     _checkWorker(name, dailyRate, shiftHours);
-    final cleanEmail = email.trim().toLowerCase();
-    if (cleanEmail.isEmpty || !cleanEmail.contains('@')) {
+    final cleanMobile = normalizeMobile(mobile);
+    if (!isValidIndianMobile(cleanMobile)) {
+      throw ArgumentError('Enter a valid 10-digit mobile number.');
+    }
+    final cleanEmail = (email ?? '').trim().toLowerCase();
+    if (cleanEmail.isNotEmpty && !cleanEmail.contains('@')) {
       throw ArgumentError('Enter a valid email address.');
     }
-    final existing = await _c
+    // Mobile must be unique per manager — it is the login identifier.
+    final mobileTaken = await _c
         .from('workers')
         .select('id')
         .eq('owner_id', uid)
-        .eq('email', cleanEmail)
+        .eq('mobile', cleanMobile)
         .maybeSingle();
-    if (existing != null) {
-      throw ArgumentError('A worker with this email already exists.');
+    if (mobileTaken != null) {
+      throw ArgumentError('A worker with this mobile number already exists.');
     }
+    if (cleanEmail.isNotEmpty) {
+      final existing = await _c
+          .from('workers')
+          .select('id')
+          .eq('owner_id', uid)
+          .eq('email', cleanEmail)
+          .maybeSingle();
+      if (existing != null) {
+        throw ArgumentError('A worker with this email already exists.');
+      }
+    }
+    // The login address: the real email when given, otherwise a
+    // generated one tied to the mobile number.
+    final loginEmail =
+        cleanEmail.isNotEmpty ? cleanEmail : 'w$cleanMobile@workledger.local';
     final inserted = await _c.from('workers').insert({
       'owner_id': uid,
       'name': name.trim(),
       'daily_rate': dailyRate,
       'shift_hours': shiftHours,
       'is_active': true,
-      'email': cleanEmail,
-      'mobile': (mobile ?? '').trim().isEmpty ? null : mobile!.trim(),
+      'email': cleanEmail.isEmpty ? null : cleanEmail,
+      'mobile': cleanMobile,
       'joining_date': dateKey(joiningDate),
+      // Stored separately so a later mobile change never breaks login.
+      'login_email': loginEmail,
+      'photo_url': photoUrl,
     }).select().single();
     final worker = Worker.fromMap(inserted);
 
@@ -382,7 +498,7 @@ class Db {
           'Content-Type': 'application/json',
         },
         body: jsonEncode({
-          'email': cleanEmail,
+          'email': loginEmail,
           'password': ddmmyyyy(joiningDate),
           'data': {'display_name': name.trim(), 'role': 'worker'},
         }),
@@ -408,7 +524,7 @@ class Db {
         } catch (_) {}
       } else if (res.statusCode == 429) {
         authError =
-            'Email limit reached. The login account was not created yet — the worker can sign up later with this email and the joining date as the password.';
+            'Email limit reached. The login account was not created yet — please delete this worker and add them again later.';
       } else {
         String msg = '';
         try {
@@ -417,17 +533,17 @@ class Db {
         } catch (_) {}
         if (msg.toLowerCase().contains('already registered') ||
             msg.toLowerCase().contains('already exists')) {
-          authError = 'An account with this email already exists.';
+          authError = 'An account with this login email already exists.';
         } else if (msg.isNotEmpty) {
           authError = msg;
         } else {
           authError =
-              'The login account could not be created. The worker can sign up later with this email and the joining date as the password.';
+              'The login account could not be created. The worker cannot log in yet — please delete this worker and add them again.';
         }
       }
     } catch (_) {
       authError =
-          'The login account could not be created. Please check your connection and try again — the worker can also sign up later with this email and the joining date as the password.';
+          'The login account could not be created. Please check your connection and try again — if it keeps failing, delete this worker and add them again.';
     }
     return WorkerCreateResult(
       worker: worker,
@@ -446,15 +562,36 @@ class Db {
     DateTime? joiningDate,
   }) async {
     _checkWorker(name, dailyRate, shiftHours);
+    // Mobile is required (it is the worker's login identifier); email
+    // stays optional. Changing the mobile is safe: the login account's
+    // address is stored separately (login_email) and never changes.
+    final cleanMobile = normalizeMobile(mobile ?? '');
+    if (!isValidIndianMobile(cleanMobile)) {
+      throw ArgumentError('Enter a valid 10-digit mobile number.');
+    }
+    final cleanEmail = (email ?? '').trim().toLowerCase();
+    if (cleanEmail.isNotEmpty && !cleanEmail.contains('@')) {
+      throw ArgumentError('Enter a valid email address.');
+    }
+    if (cleanMobile != (w.mobile ?? '')) {
+      final taken = await _c
+          .from('workers')
+          .select('id')
+          .eq('owner_id', uid)
+          .eq('mobile', cleanMobile)
+          .neq('id', w.id)
+          .maybeSingle();
+      if (taken != null) {
+        throw ArgumentError(
+            'A worker with this mobile number already exists.');
+      }
+    }
     await _c.from('workers').update({
       'name': name.trim(),
       'daily_rate': dailyRate,
       'shift_hours': shiftHours,
-      'email': (email ?? '').trim().isEmpty
-          ? null
-          : email!.trim().toLowerCase(),
-      'mobile':
-          (mobile ?? '').trim().isEmpty ? null : mobile!.trim(),
+      'email': cleanEmail.isEmpty ? null : cleanEmail,
+      'mobile': cleanMobile,
       'joining_date':
           joiningDate == null ? null : dateKey(joiningDate),
     }).eq('id', w.id);
@@ -464,8 +601,47 @@ class Db {
     await _c.from('workers').update({'is_active': active}).eq('id', w.id);
   }
 
+  /// Set or clear a worker's profile photo (Cloudinary URL, or null to
+  /// remove it). Used by the worker form and the profile screen; the
+  /// photo is always optional and never blocks anything else.
+  static Future<void> updateWorkerPhoto(Worker w, String? photoUrl) async {
+    await _c
+        .from('workers')
+        .update({'photo_url': photoUrl}).eq('id', w.id);
+  }
+
   static Future<void> deleteWorker(Worker w) async {
     await _c.from('workers').delete().eq('id', w.id);
+  }
+
+  // ---------- Worker documents (Cloudinary URLs) ----------
+  static Future<List<WorkerDocument>> getWorkerDocuments(
+      String workerId) async {
+    final res = await _c
+        .from('worker_documents')
+        .select()
+        .eq('worker_id', workerId)
+        .order('uploaded_at', ascending: false);
+    return (res as List)
+        .map((e) => WorkerDocument.fromMap(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static Future<WorkerDocument> addWorkerDocument({
+    required String workerId,
+    required String docType,
+    required String fileUrl,
+  }) async {
+    final inserted = await _c.from('worker_documents').insert({
+      'worker_id': workerId,
+      'doc_type': docType,
+      'file_url': fileUrl,
+    }).select().single();
+    return WorkerDocument.fromMap(inserted);
+  }
+
+  static Future<void> deleteWorkerDocument(String id) async {
+    await _c.from('worker_documents').delete().eq('id', id);
   }
 
   // ---------- Attendance ----------

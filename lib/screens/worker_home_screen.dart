@@ -76,6 +76,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
   }
 
   Future<void> _logout() async {
+    if (!await confirmLogout(context)) return;
     try {
       await Supabase.instance.client.auth.signOut();
     } catch (_) {
@@ -136,15 +137,9 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    CircleAvatar(
-                                      radius: 26,
-                                      child: Text(
-                                        w!.name.isNotEmpty
-                                            ? w.name[0].toUpperCase()
-                                            : '?',
-                                        style: const TextStyle(fontSize: 22),
-                                      ),
-                                    ),
+                                    // The `!` also promotes `w` to non-null
+                                    // for the rest of this build method.
+                                    workerAvatar(w!, radius: 26),
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Text(

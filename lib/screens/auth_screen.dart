@@ -406,7 +406,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       width: 72, height: 72),
                 ),
                 const SizedBox(height: 12),
-                const Text('Work Ledger',
+                const Text('Staff Manager',
                     style:
                         TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
                 const Text('Attendance + Pay, in one place',

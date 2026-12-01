@@ -1,11 +1,11 @@
 {
-    "name": "Work Ledger",
-    "short_name": "Work Ledger",
+    "name": "Staff Manager",
+    "short_name": "Staff Manager",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#00B140",
     "theme_color": "#00B140",
-    "description": "Work Ledger: daily-wage attendance and salary app",
+    "description": "Staff Manager: daily-wage attendance and salary app",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

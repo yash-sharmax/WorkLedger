@@ -307,9 +307,9 @@ class _ExportScreenState extends State<ExportScreen> {
   String _fileName(List<DateTime> months) {
     String m(DateTime d) => '${_shortMonths[d.month - 1]}-${d.year}';
     if (months.length == 1) {
-      return 'WorkLedger-Report-${m(months.first)}.xlsx';
+      return 'StaffManager-Report-${m(months.first)}.xlsx';
     }
-    return 'WorkLedger-Report-${m(months.first)}-to-${m(months.last)}.xlsx';
+    return 'StaffManager-Report-${m(months.first)}-to-${m(months.last)}.xlsx';
   }
 
   Future<void> _download() async {

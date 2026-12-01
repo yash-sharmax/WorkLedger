@@ -1,4 +1,4 @@
-// Work Ledger — daily-wage attendance + salary app (Flutter + Supabase).
+// Staff Manager — daily-wage attendance + salary app (Flutter + Supabase).
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data_service.dart';
@@ -29,7 +29,7 @@ class HajiriPagarApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Work Ledger',
+      title: 'Staff Manager',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),

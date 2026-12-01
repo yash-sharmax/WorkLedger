@@ -1,5 +1,5 @@
 name: hajiri_pagar
-description: "Work Ledger: daily-wage attendance and salary app"
+description: "Staff Manager: daily-wage attendance and salary app"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -70,7 +70,7 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # App icon (green ledger) used as the login-screen logo.
+  # App icon (green calendar + checkmark, staff below) used as the login-screen logo.
   assets:
     - assets/app-icon.png
 

@@ -1,4 +1,4 @@
-// All Supabase access for Work Ledger. Every query runs as the signed-in
+// All Supabase access for Staff Manager. Every query runs as the signed-in
 // user, so RLS (owner_id = auth.uid()) applies automatically. We still pass
 // owner_id explicitly on inserts. Workers read their own rows through the
 // extra RLS policies (matched by login email / profiles.worker_id).

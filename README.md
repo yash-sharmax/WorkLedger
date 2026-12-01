@@ -1,4 +1,4 @@
-# Work Ledger
+# Staff Manager
 
 Daily-wage attendance + salary app (Flutter + Supabase). Multi-user: har
 account sirf apna data dekhta hai (RLS: owner_id = auth.uid()).
@@ -42,7 +42,7 @@ flutter build web      # release web build -> build/web/
 ## Notes
 
 - UI Hinglish me hai (Hindi bolne wale shop owners ke liye).
-- App display name: **Work Ledger**, package `com.ysprojects.hajiripagar`.
+- App display name: **Staff Manager**, package `com.ysprojects.hajiripagar`.
 - Web build verify ho chuka hai (`flutter analyze` clean, `flutter build web` OK).
 - APK build is baar nahi kiya gaya (task me mana tha) — Android ke liye
   GitHub Actions se build karna hoga (local Gradle VM pe nahi chalta).

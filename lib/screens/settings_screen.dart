@@ -175,7 +175,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 24),
                 const Divider(),
                 const Text(
-                  'Work Ledger v1.0.0\n'
+                  'Staff Manager v1.0.0\n'
                   "Your data stays safe in your own account only (Supabase — every user's data is separate).",
                   style: TextStyle(color: Colors.grey),
                 ),

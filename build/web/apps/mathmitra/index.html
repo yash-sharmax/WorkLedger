@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MathMitra — Maths Formula App | yslabs.xyz</title>
+<meta name="description" content="MathMitra is a free maths formula app for engineering students: a growing library of formulas with meanings, symbols and solved examples, an AI Tutor, photo scan and a one-tap PDF of the whole book. Download the Android app or open it on the web.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0b0b10;color:#f2f2f5;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.6}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+a{color:inherit}
+.section{padding:48px 0}
+.sec-num{color:#8b8b98;font-size:14px;letter-spacing:.15em}
+h2{font-size:28px;margin:6px 0 8px}
+.sec-sub{color:#b9b9c4;max-width:640px}
+.apps-back{color:#b9b9c4;text-decoration:none;font-size:14px}
+.hero-card{background:#15151d;border:1px solid #262633;border-radius:16px;padding:28px;margin-top:16px}
+.hero-id{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.app-icon-lg{width:88px;height:88px;border-radius:20px;object-fit:cover}
+.hero-card h1{font-size:28px}
+.app-ver{font-size:12px;color:#9a9aad;font-weight:600;margin-left:8px}
+.app-beta{font-size:11px;background:#f5c518;color:#111;border-radius:6px;padding:2px 7px;margin-left:6px;font-weight:700}
+.app-tagline-lg{color:#b9b9c4}
+.app-lede{margin:16px 0;color:#d7d7de}
+.hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 14px}
+.btn{display:inline-block;padding:11px 20px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px}
+.btn-solid{background:#f2f2f5;color:#111}
+.btn-line{border:1px solid #3a3a48;color:#f2f2f5}
+.app-meta{display:flex;flex-wrap:wrap;gap:18px;font-size:13px;color:#b9b9c4}
+.app-meta b{color:#f2f2f5}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:24px}
+.shots figure{background:#15151d;border:1px solid #262633;border-radius:12px;overflow:hidden}
+.shots img{width:100%;display:block}
+.shots figcaption{padding:10px 12px;font-size:13px;color:#b9b9c4}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-top:8px}
+.stat{background:#15151d;border:1px solid #262633;border-radius:12px;padding:20px}
+.stat .num{font-size:22px;font-weight:700}
+.stat .lbl{color:#b9b9c4;font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:24px}
+.card{background:#15151d;border:1px solid #262633;border-radius:12px;padding:20px}
+.card h3{font-size:16px;margin-bottom:6px}
+.card p{color:#b9b9c4;font-size:14px}
+.topics{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:24px}
+.topic{background:#15151d;border:1px solid #262633;border-radius:12px;padding:20px}
+.topic h3{font-size:16px;margin-bottom:10px}
+.topic ul{list-style:none}
+.topic li{color:#d7d7de;font-size:14px;padding:6px 0;border-bottom:1px solid #22222c}
+.topic li:last-child{border-bottom:none}
+.topic li span{color:#8b8b98;font-size:13px}
+.ai-band{background:#15151d;border:1px solid #262633;border-radius:16px;padding:28px;margin-top:8px}
+.ai-band .kicker{color:#7C5CFF;font-weight:700;letter-spacing:.12em;font-size:13px;text-transform:uppercase}
+.ai-band h2{font-size:24px}
+.ai-band p{color:#b9b9c4;margin:8px 0}
+.ai-band ul{margin:16px 0 0 20px;color:#d7d7de;font-size:14px}
+.ai-band li{margin:6px 0}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:24px}
+.step{background:#15151d;border:1px solid #262633;border-radius:12px;padding:20px}
+.step .n{font-size:22px;font-weight:700;color:#4338CA}
+.step h3{font-size:16px;margin:6px 0}
+.step p{color:#b9b9c4;font-size:14px}
+.creator{display:flex;gap:16px;align-items:center;background:#15151d;border:1px solid #262633;border-radius:12px;padding:20px;margin-top:24px;flex-wrap:wrap}
+.avatar{width:56px;height:56px;border-radius:50%;background:#4338CA;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.creator-name{font-weight:700}
+.creator-text{color:#b9b9c4;font-size:14px}
+.topbar{padding:18px 0;border-bottom:1px solid #1e1e28}
+.topbar a{color:#f2f2f5;text-decoration:none;font-weight:700}
+.topbar span{color:#8b8b98;font-weight:400}
+footer{padding:28px 0 40px;color:#8b8b98;font-size:13px}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="wrap"><a href="https://www.yslabs.xyz/">yslabs.xyz</a> <span>/ Apps / MathMitra</span></div></header>
+<main>
+<section class="section"><div class="wrap">
+<a class="apps-back" href="/apps">&larr; All apps</a>
+<div class="hero-card">
+<div class="hero-id">
+<img class="app-icon-lg" src="icon.png" alt="MathMitra app icon">
+<div><h1>MathMitra <span class="app-ver">v1.2.4</span> <span class="app-beta">BETA</span></h1>
+<p class="app-tagline-lg">Every maths formula. One app.</p></div>
+</div>
+<p class="app-lede">MathMitra is a free formula app built for first-year engineering students — a growing library of formulas, each with its meaning, its symbols explained, and a solved example. Plus an AI Tutor that solves your doubts step by step.</p>
+<div class="hero-actions">
+<a class="btn btn-solid" href="https://github.com/yash-sharmax/maths-formula-flutter/releases/download/apk-latest/app-release.apk">Download for Android</a>
+<a class="btn btn-line" href="https://www.yslabs.xyz/MathMitra">Open the Web App</a>
+</div>
+<p style="color:#b9b9c4;font-size:13px"><b>Beta:</b> MathMitra is in public beta — we are testing it and improving it every week. Features may change; your feedback genuinely shapes what comes next.</p>
+<div class="app-meta" style="margin-top:12px"><span><b>Version</b> v1.2.4 (Beta)</span><span><b>Size</b> 60 MB</span><span><b>Platform</b> Android &amp; Web</span><span><b>Price</b> Free</span></div>
+</div>
+</div></section>
+<section class="section"><div class="wrap">
+<div class="sec-head"><span class="sec-num">02</span><h2>Screenshots</h2></div>
+<p class="sec-sub">Real screenshots from the app — more are added as the beta grows. Click any screenshot to view it fullscreen.</p>
+<div class="shots">
+<figure><a href="shots/home.jpg"><img src="shots/home.jpg" alt="MathMitra home screen"></a><figcaption>Home — every formula, one search away</figcaption></figure>
+<figure><a href="shots/browse.jpg"><img src="shots/browse.jpg" alt="Browse formulas by topic"></a><figcaption>Browse by topic — syllabus-wise</figcaption></figure>
+<figure><a href="shots/ai-tutor.jpg"><img src="shots/ai-tutor.jpg" alt="AI Tutor answering a maths question"></a><figcaption>AI Tutor — step-by-step answers</figcaption></figure>
+<figure><a href="shots/ai-tutor-login.jpg"><img src="shots/ai-tutor-login.jpg" alt="Log in to use the AI Tutor"></a><figcaption>Log in (free) to use the AI Tutor</figcaption></figure>
+<figure><a href="shots/ai-tutor-key.jpg"><img src="shots/ai-tutor-key.jpg" alt="Use your own Gemini key in the AI Tutor"></a><figcaption>Your own Gemini key — no daily limit</figcaption></figure>
+<figure><a href="shots/add.jpg"><img src="shots/add.jpg" alt="Add your own formulas"></a><figcaption>Add your own formulas and notes</figcaption></figure>
+<figure><a href="shots/more.jpg"><img src="shots/more.jpg" alt="More menu in MathMitra"></a><figcaption>More — PDF, library, notices, support</figcaption></figure>
+<figure><a href="shots/drawer.jpg"><img src="shots/drawer.jpg" alt="MathMitra side menu"></a><figcaption>Quick menu — add, library, notices</figcaption></figure>
+</div>
+</div></section>
+<section class="section"><div class="wrap">
+<div class="stats-grid">
+<div class="stat"><div class="num">Growing</div><div class="lbl">Formula library — new formulas added regularly</div></div>
+<div class="stat"><div class="num">Basics–U5</div><div class="lbl">Every topic, from basics to Unit 5</div></div>
+<div class="stat"><div class="num">Anywhere</div><div class="lbl">Android app &amp; web app</div></div>
+<div class="stat"><div class="num">Free</div><div class="lbl">No ads, no paywall</div></div>
+</div>
+</div></section>
+<section class="section"><div class="wrap">
+<div class="sec-head"><span class="sec-num">03</span><h2>Features</h2></div>
+<p class="sec-sub">Not just formulas — the whole understanding. A formula you don&rsquo;t understand is useless in the exam hall.</p>
+<div class="cards">
+<div class="card"><h3>Complete formula library</h3><p>Formulas across basics and Maths-I Units 1–5 — each with its meaning, symbol-by-symbol explanation and a solved example, with new ones added as the course grows.</p></div>
+<div class="card"><h3>AI Tutor</h3><p>Ask any maths doubt and get a clear, step-by-step solution. Open it from any formula to ask about that formula specifically.</p></div>
+<div class="card"><h3>Photo scan</h3><p>Photograph a formula from your notebook or textbook — the AI reads it and drafts the entry for you to save.</p></div>
+<div class="card"><h3>Full PDF in one tap</h3><p>Download the complete formula book as a clean PDF for last-minute revision — or to print and keep in your file.</p></div>
+<div class="card"><h3>Light, dark &amp; system theme</h3><p>A calm graph-paper design that switches with your phone, or pick the look you like and it stays.</p></div>
+<div class="card"><h3>Your account, everywhere</h3><p>Sign up free to add your own formulas and categories. The same account works on the app and the website.</p></div>
+</div>
+</div></section>
+<section class="section"><div class="wrap">
+<div class="sec-head"><span class="sec-num">04</span><h2>What&rsquo;s inside</h2></div>
+<p class="sec-sub">Syllabus-wise, the way your course is taught.</p>
+<div class="topics">
+<div class="topic"><h3>Basics — Class 11–12 foundation</h3>
+<ul>
+<li>Algebra &amp; Logarithms <span>identities, series, logs</span></li>
+<li>Trigonometry <span>ratios, identities, heights</span></li>
+<li>Differentiation <span>standard forms, rules</span></li>
+<li>Integration &amp; Limits <span>standard integrals</span></li>
+</ul></div>
+<div class="topic"><h3>Maths-I — Units 1 to 5</h3>
+<ul>
+<li>Unit 1 &middot; Matrices &amp; Linear Systems</li>
+<li>Unit 2 &middot; Differential Calculus</li>
+<li>Unit 3 &middot; Integral Calculus</li>
+<li>Unit 4 &middot; Differential Equations</li>
+<li>Unit 5 &middot; Complex Analysis</li>
+</ul></div>
+</div>
+</div></section>
+<section class="section"><div class="wrap">
+<div class="ai-band">
+<div class="kicker">AI Tutor</div>
+<h2>Stuck at midnight? Ask the Tutor.</h2>
+<p>Type a question — an equation, a doubt from class, a step you don&rsquo;t follow — and get a patient, step-by-step answer in simple English. Free questions are included every day, and if you ever need more, bring your own key.</p>
+<div class="hero-actions" style="margin-top:16px"><a class="btn btn-solid" href="https://www.yslabs.xyz/MathMitra">Try the AI Tutor</a></div>
+<ul>
+<li><b>10 free questions a day</b> on the app&rsquo;s own AI — resets at midnight.</li>
+<li><b>Unlimited with your own key:</b> paste a free Google Gemini key and the limit disappears.</li>
+<li><b>Your key stays yours:</b> it is saved only on your device, never sent to our server, never stored in our database — the app talks to Google directly.</li>
+<li><b>Formula-aware:</b> ask from any formula page and the Tutor answers about that formula.</li>
+</ul>
+</div>
+</div></section>
+<section class="section"><div class="wrap">
+<div class="sec-head"><span class="sec-num">05</span><h2>Get the app</h2></div>
+<p class="sec-sub">MathMitra is distributed directly from this page — no app-store wait. The web version needs no install at all.</p>
+<div class="steps">
+<div class="step"><div class="n">1</div><h3>Download the APK</h3><p>Tap the Download button on this page — the file downloads straight to your phone.</p></div>
+<div class="step"><div class="n">2</div><h3>Allow the install</h3><p>If Android asks, allow &ldquo;Install via your browser&rdquo; just this once — this is normal for apps installed outside the Play Store.</p></div>
+<div class="step"><div class="n">3</div><h3>Open MathMitra</h3><p>Browse the whole formula library right away. Sign up free only if you want the AI Tutor or to add your own formulas.</p></div>
+</div>
+<div class="creator">
+<div class="avatar">YS</div>
+<div style="flex:1;min-width:220px"><div class="creator-name">Created by Yash Sharma</div><div class="creator-text">A first-year BTech student who built the formula app he needed for his own exams — and is sharing it with everyone revising the same syllabus.</div></div>
+<a class="btn btn-line" href="https://www.yashx.xyz">www.yashx.xyz</a>
+</div>
+</div></section>
+</main>
+<footer><div class="wrap">Built by Yash Sharma &middot; <a href="https://www.yashx.xyz">www.yashx.xyz</a> (portfolio)</div></footer>
+</body>
+</html>

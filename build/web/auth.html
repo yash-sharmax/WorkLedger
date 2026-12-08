@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login / Sign up — YS STORE</title>
+<meta name="description" content="Log in or sign up to review apps on YS STORE.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--purple:#5b21b6;--purple2:#7c3aed;--ink:#1e1b2e;--muted:#6b6780;--bg:#f3f1fa;--card:#fff;--line:#e9e5f6;--err:#b91c1c;--ok:#15803d}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.5}
+.wrap{max-width:480px;margin:0 auto;padding:0 18px}
+header{padding:20px 0 6px}
+.topbar{display:flex;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.logo svg{width:40px;height:40px}
+.logo b{font-size:26px;background:linear-gradient(135deg,#4f46e5,#7c3aed 55%,#9333ea);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
+.avatar-y{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;font-size:24px;font-weight:700;text-decoration:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px;margin:18px 0 40px;box-shadow:0 6px 20px rgba(91,33,182,.07)}
+.tabs{display:flex;gap:8px;margin-bottom:20px}
+.tabs button{flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:#f6f4fd;font-weight:700;font-size:15px;cursor:pointer;color:var(--muted)}
+.tabs button.active{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border-color:transparent}
+label{display:block;font-size:14px;font-weight:600;margin:14px 0 5px}
+input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);font-size:15px;outline:none;background:#fff}
+input:focus{border-color:var(--purple2);box-shadow:0 0 0 3px rgba(124,58,237,.15)}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.submit{width:100%;margin-top:20px;padding:13px;border:none;border-radius:14px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+.submit:disabled{opacity:.6;cursor:wait}
+.linklike{background:none;border:none;color:var(--purple2);font-size:14px;cursor:pointer;text-decoration:underline;padding:0}
+.forgot-row{margin-top:12px;text-align:right}
+.msg{margin-top:14px;font-size:14px;display:none}
+.msg.err{color:var(--err);display:block}
+.msg.ok{color:var(--ok);display:block}
+.hidden{display:none}
+.back{font-size:14px;color:var(--muted)}
+.back a{color:var(--purple)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1e1b2e;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;display:none;z-index:50;max-width:90%;text-align:center}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="topbar">
+  <a class="logo" href="https://www.yslabs.xyz/">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#9333ea"/></linearGradient></defs><path d="M24 3 42 9v12c0 11-7.5 19.5-18 24C13.5 40.5 6 32 6 21V9L24 3z" fill="url(#lg)"/><path d="M24 13l2.7 5.6 6.1.8-4.5 4.3 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.5-4.3 6.1-.8L24 13z" fill="#fff"/></svg>
+    <b>YS STORE</b>
+  </a>
+  <a class="avatar-y" href="https://www.yashx.xyz/" title="Yash Sharma — portfolio">Y</a>
+</div></div></header>
+
+<main><div class="wrap">
+  <p class="back"><a href="/">← Back to store</a></p>
+  <div class="card">
+    <div class="tabs">
+      <button type="button" id="tab-login" class="active">Login</button>
+      <button type="button" id="tab-signup">Sign up</button>
+    </div>
+
+    <!-- LOGIN -->
+    <form id="form-login" autocomplete="on">
+      <label for="login-email">Email</label>
+      <input id="login-email" type="email" required placeholder="you@example.com">
+      <label for="login-password">Password</label>
+      <input id="login-password" type="password" required placeholder="Your password" autocomplete="current-password">
+      <div class="forgot-row"><button type="button" class="linklike" id="show-forgot">Forgot password?</button></div>
+      <button class="submit" type="submit" id="login-btn">Login</button>
+      <p class="msg" id="login-msg"></p>
+    </form>
+
+    <!-- SIGNUP -->
+    <form id="form-signup" class="hidden" autocomplete="on">
+      <label for="su-email">Email</label>
+      <input id="su-email" type="email" required placeholder="you@example.com">
+      <label for="su-name">Name</label>
+      <input id="su-name" type="text" required placeholder="Your name" autocomplete="name">
+      <label for="su-age">Age</label>
+      <input id="su-age" type="number" required min="1" max="120" placeholder="Your age">
+      <label for="su-pass">Create password</label>
+      <input id="su-pass" type="password" required minlength="6" placeholder="At least 6 characters" autocomplete="new-password">
+      <div class="hint">Use at least 6 characters.</div>
+      <label for="su-pass2">Confirm password</label>
+      <input id="su-pass2" type="password" required minlength="6" placeholder="Repeat your password" autocomplete="new-password">
+      <button class="submit" type="submit" id="signup-btn">Create account</button>
+      <p class="msg" id="signup-msg"></p>
+    </form>
+
+    <!-- FORGOT -->
+    <form id="form-forgot" class="hidden">
+      <label for="fg-email">Email</label>
+      <input id="fg-email" type="email" required placeholder="you@example.com">
+      <div class="hint">We will email you a link to reset your password.</div>
+      <button class="submit" type="submit" id="forgot-btn">Send reset link</button>
+      <p class="msg" id="forgot-msg"></p>
+      <p style="margin-top:12px"><button type="button" class="linklike" id="back-login">← Back to login</button></p>
+    </form>
+
+    <!-- RESET (shown when arriving via the email reset link) -->
+    <form id="form-reset" class="hidden">
+      <label for="rs-pass">New password</label>
+      <input id="rs-pass" type="password" required minlength="6" placeholder="At least 6 characters" autocomplete="new-password">
+      <label for="rs-pass2">Confirm new password</label>
+      <input id="rs-pass2" type="password" required minlength="6" placeholder="Repeat your new password" autocomplete="new-password">
+      <button class="submit" type="submit" id="reset-btn">Set new password</button>
+      <p class="msg" id="reset-msg"></p>
+    </form>
+
+    <!-- LOGGED IN -->
+    <div id="logged-in" class="hidden">
+      <p id="logged-in-text"></p>
+      <button class="submit" type="button" id="continue-btn">Continue to store</button>
+      <p style="margin-top:12px;text-align:center"><button type="button" class="linklike" id="logout-btn">Logout</button></p>
+    </div>
+  </div>
+</div></main>
+
+<div id="toast" role="status"></div>
+
+<script src="/store/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="/store/app.js"></script>
+<script>
+(function () {
+  var S = window.YSStore;
+  var params = new URLSearchParams(location.search);
+  var next = params.get('next') || '/';
+  var $ = function (id) { return document.getElementById(id); };
+
+  var forms = { login: $('form-login'), signup: $('form-signup'), forgot: $('form-forgot'), reset: $('form-reset'), done: $('logged-in') };
+  function show(name) {
+    Object.keys(forms).forEach(function (k) { forms[k].classList.toggle('hidden', k !== name); });
+    $('tab-login').classList.toggle('active', name === 'login');
+    $('tab-signup').classList.toggle('active', name === 'signup');
+  }
+  function msg(id, text, ok) {
+    var el = $(id);
+    el.textContent = text;
+    el.className = 'msg ' + (ok ? 'ok' : 'err');
+  }
+  function friendly(err) {
+    var m = (err && err.message) ? err.message : 'Something went wrong. Please try again.';
+    if (/invalid login/i.test(m)) return 'Wrong email or password. Please try again.';
+    if (/already registered|already exists/i.test(m)) return 'This email is already registered. Try logging in instead.';
+    if (/email.*confirm/i.test(m)) return 'Please verify your email first — check your inbox for the verification link.';
+    return m;
+  }
+
+  $('tab-login').addEventListener('click', function () { show('login'); });
+  $('tab-signup').addEventListener('click', function () { show('signup'); });
+  $('show-forgot').addEventListener('click', function () { show('forgot'); });
+  $('back-login').addEventListener('click', function () { show('login'); });
+  $('continue-btn').addEventListener('click', function () { location.href = next; });
+  $('logout-btn').addEventListener('click', function () { S.signOut(); });
+
+  $('form-login').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (!S.configured) { msg('login-msg', 'The store backend is being set up — please try again soon.'); return; }
+    var btn = $('login-btn'); btn.disabled = true;
+    var r = await S.sb().auth.signInWithPassword({
+      email: $('login-email').value.trim(),
+      password: $('login-password').value
+    });
+    btn.disabled = false;
+    if (r.error) { msg('login-msg', friendly(r.error)); return; }
+    var session = r.data.session;
+    if (session) await S.ensureProfile(session);
+    location.href = next;
+  });
+
+  $('form-signup').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (!S.configured) { msg('signup-msg', 'The store backend is being set up — please try again soon.'); return; }
+    var email = $('su-email').value.trim();
+    var name = $('su-name').value.trim();
+    var age = parseInt($('su-age').value, 10);
+    var p1 = $('su-pass').value, p2 = $('su-pass2').value;
+    if (p1 !== p2) { msg('signup-msg', 'Passwords do not match.'); return; }
+    if (p1.length < 6) { msg('signup-msg', 'Password must be at least 6 characters.'); return; }
+    if (!age || age < 1 || age > 120) { msg('signup-msg', 'Please enter a valid age.'); return; }
+    var btn = $('signup-btn'); btn.disabled = true;
+    var r = await S.sb().auth.signUp({
+      email: email,
+      password: p1,
+      options: {
+        data: { name: name, age: age },
+        emailRedirectTo: location.origin + '/auth.html'
+      }
+    });
+    btn.disabled = false;
+    if (r.error) { msg('signup-msg', friendly(r.error)); return; }
+    msg('signup-msg', 'Verification link sent — check your email and click the link to verify your account.', true);
+    $('form-signup').querySelectorAll('input,button.submit').forEach(function (el) { el.disabled = true; });
+  });
+
+  $('form-forgot').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (!S.configured) { msg('forgot-msg', 'The store backend is being set up — please try again soon.'); return; }
+    var btn = $('forgot-btn'); btn.disabled = true;
+    var r = await S.sb().auth.resetPasswordForEmail($('fg-email').value.trim(), {
+      redirectTo: location.origin + '/auth.html'
+    });
+    btn.disabled = false;
+    if (r.error) { msg('forgot-msg', friendly(r.error)); return; }
+    msg('forgot-msg', 'Reset link sent — check your email.', true);
+  });
+
+  $('form-reset').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var p1 = $('rs-pass').value, p2 = $('rs-pass2').value;
+    if (p1 !== p2) { msg('reset-msg', 'Passwords do not match.'); return; }
+    if (p1.length < 6) { msg('reset-msg', 'Password must be at least 6 characters.'); return; }
+    var btn = $('reset-btn'); btn.disabled = true;
+    var r = await S.sb().auth.updateUser({ password: p1 });
+    btn.disabled = false;
+    if (r.error) { msg('reset-msg', friendly(r.error)); return; }
+    msg('reset-msg', 'Password updated. You can now log in.', true);
+    setTimeout(function () { show('login'); }, 1500);
+  });
+
+  // On load: if a session exists (incl. just-verified email or password-reset link),
+  // show the logged-in state. Recovery links land here with type=recovery in the hash.
+  (async function init() {
+    if (!S.configured) { show('login'); return; }
+    var session = await S.getSession();
+    var isRecovery = (location.hash || '').indexOf('type=recovery') !== -1;
+    if (isRecovery && session) { show('reset'); return; }
+    if (session) {
+      await S.ensureProfile(session);
+      var profile = await S.getProfile(session.user.id);
+      var label = (profile && profile.name) || session.user.email;
+      $('logged-in-text').textContent = 'You are logged in as ' + label + '.';
+      show('done');
+    } else {
+      show(params.get('mode') === 'signup' ? 'signup' : 'login');
+    }
+  })();
+})();
+</script>
+</body>
+</html>

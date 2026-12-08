@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin — YS STORE</title>
+<meta name="description" content="YS STORE admin panel — add apps and moderate reviews.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--purple:#5b21b6;--purple2:#7c3aed;--ink:#1e1b2e;--muted:#6b6780;--bg:#f3f1fa;--card:#fff;--line:#e9e5f6;--err:#b91c1c;--ok:#15803d}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.5}
+.wrap{max-width:860px;margin:0 auto;padding:0 18px}
+a{color:inherit}
+header{padding:20px 0 6px}
+.topbar{display:flex;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.logo svg{width:40px;height:40px}
+.logo b{font-size:26px;background:linear-gradient(135deg,#4f46e5,#7c3aed 55%,#9333ea);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
+.avatar-y{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;font-size:24px;font-weight:700;text-decoration:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;margin:16px 0;box-shadow:0 6px 20px rgba(91,33,182,.07)}
+h1{font-size:22px}
+h2{font-size:19px;margin-bottom:4px}
+.sec-sub{color:var(--muted);font-size:14px;margin-bottom:12px}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+input,select,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);font-size:14px;font-family:inherit;outline:none;background:#fff}
+input:focus,select:focus,textarea:focus{border-color:var(--purple2);box-shadow:0 0 0 3px rgba(124,58,237,.15)}
+textarea{min-height:70px;resize:vertical}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media (max-width:600px){.grid2{grid-template-columns:1fr}}
+.btn{display:inline-block;padding:10px 18px;border:none;border-radius:11px;font-weight:700;font-size:14px;cursor:pointer;text-decoration:none}
+.btn-solid{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff}
+.btn-line{border:1px solid var(--line);background:#fff;color:var(--purple)}
+.btn-danger{background:#fee2e2;color:#b91c1c}
+.btn-sm{padding:7px 12px;font-size:13px}
+.mt{margin-top:14px}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.msg{margin-top:12px;font-size:14px;display:none}
+.msg.err{color:var(--err);display:block}
+.msg.ok{color:var(--ok);display:block}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.badge-public{background:#dcfce7;color:#15803d}
+.badge-unlisted{background:#fef9c3;color:#854d0e}
+.badge-subscribers{background:#ede9fe;color:#5b21b6}
+.app-row-icon{width:40px;height:40px;border-radius:10px;object-fit:cover;vertical-align:middle;margin-right:8px;background:#eee}
+.state{padding:40px 10px;text-align:center;color:var(--muted)}
+.review-item{border-top:1px solid var(--line);padding:12px 0}
+.review-item:first-of-type{border-top:none}
+.review-item .who{font-weight:700;font-size:14px}
+.review-item .when{color:var(--muted);font-size:12px;margin-left:8px}
+.review-item .stars{color:#f59e0b}
+.review-item p{margin:4px 0;font-size:14px;white-space:pre-wrap}
+.hidden-flag{color:#b91c1c;font-weight:700;font-size:12px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1e1b2e;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;display:none;z-index:50;max-width:90%;text-align:center}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="topbar">
+  <a class="logo" href="https://www.yslabs.xyz/">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#9333ea"/></linearGradient></defs><path d="M24 3 42 9v12c0 11-7.5 19.5-18 24C13.5 40.5 6 32 6 21V9L24 3z" fill="url(#lg)"/><path d="M24 13l2.7 5.6 6.1.8-4.5 4.3 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.5-4.3 6.1-.8L24 13z" fill="#fff"/></svg>
+    <b>YS STORE</b>
+  </a>
+  <a class="avatar-y" href="https://www.yashx.xyz/" title="Yash Sharma — portfolio">Y</a>
+</div></div></header>
+
+<main><div class="wrap">
+  <div id="gate"><div class="state">Checking admin access…</div></div>
+
+  <div id="panel" style="display:none">
+    <div class="card">
+      <h1>Admin panel</h1>
+      <p class="sec-sub">Logged in as <b id="admin-email"></b> · <button type="button" class="btn btn-line btn-sm" id="logout-btn">Logout</button></p>
+      <p class="sec-sub">Add or edit apps here — no code changes needed. Changes appear in the store immediately.</p>
+    </div>
+
+    <div class="card">
+      <h2 id="form-title">Add app</h2>
+      <p class="sec-sub">Visibility — Public: everyone sees it. Unlisted: hidden from the store and search, opens fine via its direct link. Subscribers only: visible only to logged-in users.</p>
+      <form id="app-form">
+        <input type="hidden" id="f-id">
+        <div class="grid2">
+          <div><label for="f-name">Name *</label><input id="f-name" required placeholder="e.g. My New App"></div>
+          <div><label for="f-slug">Slug *</label><input id="f-slug" required placeholder="e.g. my-new-app"><div class="hint">Lowercase, letters/numbers/dashes. The app link is yslabs.xyz/&lt;slug&gt; for web apps.</div></div>
+          <div><label for="f-category">Category</label><input id="f-category" placeholder="e.g. Education · Learning"></div>
+          <div><label for="f-version">Version</label><input id="f-version" placeholder="e.g. v1.0.0"></div>
+          <div><label for="f-tagline">Tagline</label><input id="f-tagline" placeholder="Short one-liner"></div>
+          <div><label for="f-sort">Order</label><input id="f-sort" type="number" value="10" min="0"></div>
+        </div>
+        <label for="f-desc">Description</label>
+        <textarea id="f-desc" placeholder="What does the app do?"></textarea>
+        <div class="grid2">
+          <div><label for="f-size">APK size (MB)</label><input id="f-size" type="number" min="0" step="0.1" placeholder="e.g. 62"></div>
+          <div><label for="f-age">Age rating</label><input id="f-age" placeholder="e.g. 3+ (leave empty if unknown)"></div>
+        </div>
+        <label for="f-features">Feature chips (comma-separated)</label>
+        <input id="f-features" type="text" placeholder="e.g. Daily habits, XP &amp; levels, Streaks">
+        <label for="f-shots">Screenshot URLs (one per line)</label>
+        <textarea id="f-shots" placeholder="/shots/my-app/home.jpg&#10;https://…"></textarea>
+        <label for="f-changelog">What's new (changelog — leave empty to hide the section)</label>
+        <textarea id="f-changelog" placeholder="- New feature added&#10;- Bug fixes"></textarea>
+        <label for="f-web">Web app link</label>
+        <input id="f-web" type="url" placeholder="https://www.yslabs.xyz/my-new-app">
+        <label for="f-apk">APK download link (optional)</label>
+        <input id="f-apk" type="url" placeholder="https://github.com/.../releases/download/apk-latest/app-release.apk">
+        <div class="grid2">
+          <div><label for="f-install">Install button does</label>
+            <select id="f-install">
+              <option value="web">Open the web app</option>
+              <option value="apk">Download the APK</option>
+              <option value="both">Both (APK first)</option>
+            </select>
+          </div>
+          <div><label for="f-vis">Visibility *</label>
+            <select id="f-vis">
+              <option value="public">Public</option>
+              <option value="unlisted">Unlisted</option>
+              <option value="subscribers">Subscribers only</option>
+            </select>
+          </div>
+        </div>
+        <label for="f-icon-url">Icon URL</label>
+        <input id="f-icon-url" type="text" placeholder="/hub/my-app-icon.png or https://…">
+        <label for="f-icon-file">Or upload an icon (PNG/JPG)</label>
+        <input id="f-icon-file" type="file" accept="image/png,image/jpeg,image/webp">
+        <div class="hint" id="upload-hint"></div>
+        <label><input type="checkbox" id="f-featured" checked style="width:auto"> Featured on the store</label>
+        <div class="mt">
+          <button class="btn btn-solid" type="submit" id="save-btn">Save app</button>
+          <button class="btn btn-line" type="button" id="cancel-edit" style="display:none">Cancel edit</button>
+        </div>
+        <p class="msg" id="form-msg"></p>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Apps in the store</h2>
+      <p class="sec-sub">Edit, change visibility, or remove an app.</p>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>App</th><th>Visibility</th><th>Install</th><th></th></tr></thead>
+        <tbody id="apps-tbody"><tr><td colspan="4">Loading…</td></tr></tbody>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <h2>Reviews moderation</h2>
+      <p class="sec-sub">Hide a review to remove it from the store, or delete it permanently.</p>
+      <div id="reviews-list">Loading…</div>
+    </div>
+  </div>
+</div></main>
+
+<div id="toast" role="status"></div>
+
+<script src="/store/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="/store/app.js"></script>
+<script>
+(function () {
+  var S = window.YSStore;
+  var $ = function (id) { return document.getElementById(id); };
+  var session = null, apps = [], myProfile = null;
+
+  function msg(id, text, ok) {
+    var el = $(id);
+    el.textContent = text;
+    el.className = 'msg ' + (ok ? 'ok' : 'err');
+  }
+  function slugify(s) {
+    return (s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+
+  function renderApps() {
+    var tb = $('apps-tbody');
+    if (!apps.length) { tb.innerHTML = '<tr><td colspan="4">No apps yet. Add one above.</td></tr>'; return; }
+    tb.innerHTML = apps.map(function (a) {
+      return '<tr><td><img class="app-row-icon" src="' + S.esc(a.icon_url || '') + '" alt="" onerror="this.style.display=\'none\'">' +
+        '<b>' + S.esc(a.name) + '</b><br><span style="color:var(--muted);font-size:12px">/' + S.esc(a.slug) + '</span></td>' +
+        '<td><span class="badge badge-' + S.esc(a.visibility) + '">' + S.esc(a.visibility) + '</span></td>' +
+        '<td>' + S.esc(a.install_type) + '</td>' +
+        '<td style="white-space:nowrap"><button class="btn btn-line btn-sm" data-edit="' + a.id + '">Edit</button> ' +
+        '<button class="btn btn-danger btn-sm" data-del="' + a.id + '">Delete</button></td></tr>';
+    }).join('');
+    tb.querySelectorAll('[data-edit]').forEach(function (b) {
+      b.addEventListener('click', function () { startEdit(b.dataset.edit); });
+    });
+    tb.querySelectorAll('[data-del]').forEach(function (b) {
+      b.addEventListener('click', function () { deleteApp(b.dataset.del); });
+    });
+  }
+
+  async function renderReviews() {
+    var box = $('reviews-list');
+    var r = await S.sb().from('reviews').select('id,app_id,user_id,rating,text,hidden,created_at').order('created_at', { ascending: false }).limit(100);
+    if (r.error) { box.innerHTML = '<p class="empty">Could not load reviews: ' + S.esc(r.error.message) + '</p>'; return; }
+    var list = r.data || [];
+    if (!list.length) { box.innerHTML = '<p class="empty">No reviews yet.</p>'; return; }
+    var names = await S.fetchNames(list.map(function (x) { return x.user_id; }));
+    var appNames = {};
+    apps.forEach(function (a) { appNames[a.id] = a.name; });
+    box.innerHTML = list.map(function (rv) {
+      return '<div class="review-item"><span class="who">' + S.esc(names[rv.user_id] || 'User') + '</span>' +
+        '<span class="when">' + S.esc(S.fmtDate(rv.created_at)) + ' · on ' + S.esc(appNames[rv.app_id] || rv.app_id) + '</span>' +
+        (rv.hidden ? ' <span class="hidden-flag">HIDDEN</span>' : '') +
+        '<div class="stars">' + S.stars(rv.rating) + '</div>' +
+        (rv.text ? '<p>' + S.esc(rv.text) + '</p>' : '<p><i>(no text)</i></p>') +
+        '<button class="btn btn-line btn-sm" data-hide="' + rv.id + '" data-h="' + (rv.hidden ? '0' : '1') + '">' +
+        (rv.hidden ? 'Unhide' : 'Hide') + '</button> ' +
+        '<button class="btn btn-danger btn-sm" data-rdel="' + rv.id + '">Delete</button></div>';
+    }).join('');
+    box.querySelectorAll('[data-hide]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        await S.sb().from('reviews').update({ hidden: b.dataset.h === '1' }).eq('id', b.dataset.hide);
+        S.toast(b.dataset.h === '1' ? 'Review hidden.' : 'Review visible again.');
+        renderReviews();
+      });
+    });
+    box.querySelectorAll('[data-rdel]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        if (!confirm('Delete this review permanently?')) return;
+        await S.sb().from('reviews').delete().eq('id', b.dataset.rdel);
+        S.toast('Review deleted.');
+        renderReviews();
+      });
+    });
+  }
+
+  function startEdit(id) {
+    var a = apps.find(function (x) { return x.id === id; });
+    if (!a) return;
+    $('f-id').value = a.id;
+    $('f-name').value = a.name || '';
+    $('f-slug').value = a.slug || '';
+    $('f-category').value = a.category || '';
+    $('f-version').value = a.version || '';
+    $('f-tagline').value = a.tagline || '';
+    $('f-sort').value = a.sort_order || 0;
+    $('f-desc').value = a.description || '';
+    $('f-size').value = (a.size_mb === null || a.size_mb === undefined) ? '' : a.size_mb;
+    $('f-age').value = a.age_rating || '';
+    $('f-features').value = (a.features || []).join(', ');
+    $('f-shots').value = (a.screenshots || []).join('\n');
+    $('f-changelog').value = a.changelog || '';
+    $('f-web').value = a.web_url || '';
+    $('f-apk').value = a.apk_url || '';
+    $('f-install').value = a.install_type || 'web';
+    $('f-vis').value = a.visibility || 'public';
+    $('f-icon-url').value = a.icon_url || '';
+    $('f-featured').checked = !!a.featured;
+    $('form-title').textContent = 'Edit app: ' + a.name;
+    $('cancel-edit').style.display = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function resetForm() {
+    $('app-form').reset();
+    $('f-id').value = '';
+    $('f-sort').value = 10;
+    $('f-featured').checked = true;
+    $('form-title').textContent = 'Add app';
+    $('cancel-edit').style.display = 'none';
+    $('upload-hint').textContent = '';
+  }
+
+  async function deleteApp(id) {
+    var a = apps.find(function (x) { return x.id === id; });
+    if (!a) return;
+    if (!confirm('Delete "' + a.name + '" from the store? Its reviews will be deleted too.')) return;
+    var r = await S.sb().from('apps').delete().eq('id', id);
+    if (r.error) { S.toast('Could not delete: ' + r.error.message); return; }
+    S.toast('App deleted.');
+    loadApps();
+  }
+
+  async function uploadIcon(file) {
+    var path = 'icons/' + Date.now() + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    var up = await S.sb().storage.from('app-icons').upload(path, file, { upsert: false });
+    if (up.error) throw new Error(up.error.message);
+    var pub = S.sb().storage.from('app-icons').getPublicUrl(path);
+    return pub.data.publicUrl;
+  }
+
+  $('app-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var btn = $('save-btn'); btn.disabled = true;
+    try {
+      var iconUrl = $('f-icon-url').value.trim();
+      var file = $('f-icon-file').files[0];
+      if (file) {
+        $('upload-hint').textContent = 'Uploading icon…';
+        iconUrl = await uploadIcon(file);
+        $('upload-hint').textContent = 'Icon uploaded.';
+        $('f-icon-url').value = iconUrl;
+      }
+      var slug = slugify($('f-slug').value);
+      if (!slug) throw new Error('Slug is required.');
+      var row = {
+        name: $('f-name').value.trim(),
+        slug: slug,
+        category: $('f-category').value.trim(),
+        version: $('f-version').value.trim(),
+        tagline: $('f-tagline').value.trim(),
+        sort_order: parseInt($('f-sort').value, 10) || 0,
+        description: $('f-desc').value.trim(),
+        web_url: $('f-web').value.trim(),
+        apk_url: $('f-apk').value.trim() || null,
+        install_type: $('f-install').value,
+        visibility: $('f-vis').value,
+        icon_url: iconUrl,
+        featured: $('f-featured').checked,
+        size_mb: $('f-size').value ? parseFloat($('f-size').value) : null,
+        age_rating: $('f-age').value.trim() || null,
+        features: $('f-features').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean),
+        screenshots: $('f-shots').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean),
+        changelog: $('f-changelog').value.trim() || null
+      };
+      var id = $('f-id').value;
+      var r = id
+        ? await S.sb().from('apps').update(row).eq('id', id)
+        : await S.sb().from('apps').insert(row);
+      if (r.error) throw new Error(r.error.message);
+      msg('form-msg', id ? 'App updated.' : 'App added to the store.', true);
+      S.toast(id ? 'App updated.' : 'App added to the store.');
+      resetForm();
+      loadApps();
+    } catch (err) {
+      msg('form-msg', err.message || 'Could not save the app.');
+    }
+    btn.disabled = false;
+  });
+  $('cancel-edit').addEventListener('click', resetForm);
+  $('f-name').addEventListener('input', function () {
+    if (!$('f-id').value) $('f-slug').value = slugify($('f-name').value);
+  });
+  $('logout-btn').addEventListener('click', function () { S.signOut(); });
+
+  async function loadApps() {
+    var r = await S.fetchApps();
+    apps = r.data || [];
+    renderApps();
+  }
+
+  (async function init() {
+    if (!S.configured) {
+      $('gate').innerHTML = '<div class="state">The store backend is being set up — please check back soon.</div>';
+      return;
+    }
+    session = await S.getSession();
+    if (!session) {
+      $('gate').innerHTML = '<div class="state">Please <a href="/auth.html?next=/admin/">log in</a> to open the admin panel.</div>';
+      return;
+    }
+    myProfile = await S.getProfile(session.user.id);
+    if (!myProfile || !myProfile.is_admin) {
+      $('gate').innerHTML = '<div class="state">This page is for the store admin only.<br><a href="/">← Back to store</a></div>';
+      return;
+    }
+    $('admin-email').textContent = session.user.email || '';
+    $('gate').style.display = 'none';
+    $('panel').style.display = '';
+    await loadApps();
+    renderReviews();
+  })();
+})();
+</script>
+</body>
+</html>

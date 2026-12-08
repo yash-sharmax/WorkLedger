@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import '../widgets.dart';
 import 'manage_account_screen.dart';
+import 'pin_lock_settings_section.dart';
 
 class WorkerSettingsScreen extends StatelessWidget {
   const WorkerSettingsScreen({super.key});
@@ -29,6 +30,8 @@ class WorkerSettingsScreen extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            const PinLockSettingsSection(),
           ],
         ),
       ),

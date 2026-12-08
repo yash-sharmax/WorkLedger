@@ -6,6 +6,7 @@ import '../data_service.dart';
 import '../models.dart';
 import '../widgets.dart';
 import 'manage_account_screen.dart';
+import 'pin_lock_settings_section.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -113,6 +114,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 12),
+                const PinLockSettingsSection(),
                 const SizedBox(height: 24),
                 const Text('Default shift (hours)',
                     style:
@@ -175,7 +178,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 24),
                 const Divider(),
                 const Text(
-                  'Staff Manager v3.0.0\n'
+                  'Staff Manager v3.1.0\n'
                   "Your data stays safe in your own account only (Supabase — every user's data is separate).",
                   style: TextStyle(color: Colors.grey),
                 ),

@@ -7,12 +7,14 @@ import 'widgets.dart';
 import 'screens/auth_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/hajiri_screen.dart';
+import 'screens/pin_lock_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/workers_screen.dart';
 import 'screens/payments_screen.dart';
 import 'screens/report_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/worker_home_screen.dart';
+import 'pin_lock_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -90,6 +92,10 @@ class _RoleGateState extends State<RoleGate> {
   String? _role;
   String? _error;
   bool _done = false;
+  // PIN lock (opt-in, per user): when the user turned it on, the app
+  // asks for the PIN after login, before showing any home screen.
+  bool _pinRequired = false;
+  bool _pinUnlocked = false;
 
   @override
   void initState() {
@@ -101,12 +107,18 @@ class _RoleGateState extends State<RoleGate> {
     setState(() {
       _error = null;
       _done = false;
+      _pinRequired = false;
+      _pinUnlocked = false;
     });
     try {
       final role = await Db.linkWorkerAccount();
+      final uid = Supabase.instance.client.auth.currentUser?.id;
+      final pinRequired =
+          uid != null && await PinLockService.isEnabled(uid);
       if (mounted) {
         setState(() {
           _role = role;
+          _pinRequired = pinRequired;
           _done = true;
         });
       }
@@ -141,6 +153,16 @@ class _RoleGateState extends State<RoleGate> {
           } catch (_) {}
         },
       ));
+    }
+    if (_pinRequired && !_pinUnlocked) {
+      final uid = Supabase.instance.client.auth.currentUser!.id;
+      return PinLockScreen(
+        uid: uid,
+        mode: PinLockMode.verify,
+        onUnlocked: () {
+          if (mounted) setState(() => _pinUnlocked = true);
+        },
+      );
     }
     if (_role == 'worker') return const WorkerHomeScreen();
     return const HomeShell();

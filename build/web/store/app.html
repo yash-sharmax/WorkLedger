@@ -84,7 +84,7 @@ footer a{color:var(--purple)}
 <body>
 <div class="wrap">
   <header class="detail-head"><div class="row">
-    <a class="icon-btn" href="/" aria-label="Back to store">
+    <a class="icon-btn" href="/store/" aria-label="Back to store">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
     </a>
     <h1>App details</h1>
@@ -151,7 +151,7 @@ footer a{color:var(--purple)}
     document.getElementById('menu').classList.remove('open');
   });
   document.getElementById('menu-copy').addEventListener('click', function () { copyLink(); });
-  document.getElementById('menu-store').addEventListener('click', function () { location.href = '/'; });
+  document.getElementById('menu-store').addEventListener('click', function () { location.href = '/store/'; });
 
   function metaLine(a, rating) {
     var parts = [];
@@ -209,7 +209,7 @@ footer a{color:var(--purple)}
 
     var form;
     if (!session) {
-      form = '<p class="empty">Please <a href="/auth.html?next=' + encodeURIComponent(location.pathname + location.search) + '">log in</a> to write a review.</p>';
+      form = '<p class="empty">Please <a href="/store/auth.html?next=' + encodeURIComponent(location.pathname + location.search) + '">log in</a> to write a review.</p>';
     } else {
       form = '<form id="review-form">' +
         '<label>Your rating</label><div class="star-pick" id="star-pick">' +
@@ -304,7 +304,7 @@ footer a{color:var(--purple)}
     if (r.error || !r.data) {
       if (!session) {
         stateHtml('This app is only visible to logged-in users. Please log in to view it.');
-        content.innerHTML += '<p style="text-align:center"><a class="btn btn-solid" href="/auth.html?next=' +
+        content.innerHTML += '<p style="text-align:center"><a class="btn btn-solid" href="/store/auth.html?next=' +
           encodeURIComponent(location.pathname + location.search) + '" style="display:inline-block;padding:12px 22px;border-radius:12px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;text-decoration:none;font-weight:700">Login</a></p>';
       } else {
         stateHtml('App not found.');

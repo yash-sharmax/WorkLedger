@@ -14,7 +14,7 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
--- 2. Apps — the store catalogue. Admin manages these from /admin/.
+-- 2. Apps — the store catalogue. Admin manages these from /store/admin/.
 create table if not exists public.apps (
   id uuid primary key default gen_random_uuid(),
   slug text not null unique,

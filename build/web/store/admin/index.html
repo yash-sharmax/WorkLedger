@@ -58,7 +58,7 @@ th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05
 </head>
 <body>
 <header><div class="wrap"><div class="topbar">
-  <a class="logo" href="https://www.yslabs.xyz/">
+  <a class="logo" href="https://www.yslabs.xyz/store">
     <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#9333ea"/></linearGradient></defs><path d="M24 3 42 9v12c0 11-7.5 19.5-18 24C13.5 40.5 6 32 6 21V9L24 3z" fill="url(#lg)"/><path d="M24 13l2.7 5.6 6.1.8-4.5 4.3 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.5-4.3 6.1-.8L24 13z" fill="#fff"/></svg>
     <b>YS STORE</b>
   </a>
@@ -348,12 +348,12 @@ th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05
     }
     session = await S.getSession();
     if (!session) {
-      $('gate').innerHTML = '<div class="state">Please <a href="/auth.html?next=/admin/">log in</a> to open the admin panel.</div>';
+      $('gate').innerHTML = '<div class="state">Please <a href="/store/auth.html?next=/store/admin/">log in</a> to open the admin panel.</div>';
       return;
     }
     myProfile = await S.getProfile(session.user.id);
     if (!myProfile || !myProfile.is_admin) {
-      $('gate').innerHTML = '<div class="state">This page is for the store admin only.<br><a href="/">← Back to store</a></div>';
+      $('gate').innerHTML = '<div class="state">This page is for the store admin only.<br><a href="/store/">← Back to store</a></div>';
       return;
     }
     $('admin-email').textContent = session.user.email || '';

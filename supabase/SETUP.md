@@ -46,9 +46,9 @@ Everything below is a dashboard click — no code changes needed afterwards.
 2. Left menu → **Authentication** → **URL Configuration**:
    - **Site URL:** `https://www.yslabs.xyz`
    - **Redirect URLs** — add all of these:
-     - `https://www.yslabs.xyz/auth.html`
-     - `https://www.yslabs.xyz/admin/`
-     - `https://www.yslabs.xyz/app.html`
+     - `https://www.yslabs.xyz/store/auth.html`
+     - `https://www.yslabs.xyz/store/admin/`
+     - `https://www.yslabs.xyz/store/app.html`
      - `https://www.yslabs.xyz/`
    - Save.
 
@@ -68,7 +68,7 @@ no code change.
 
 ## 5. Make Yash the admin (after he signs up)
 
-1. Yash signs up at https://www.yslabs.xyz/auth.html with
+1. Yash signs up at https://www.yslabs.xyz/store/auth.html with
    `themysterioususerx@gmail.com` and clicks the verification link
    in his email.
 2. Then, in **SQL Editor**, run this once:
@@ -76,7 +76,7 @@ no code change.
    update public.profiles set is_admin = true
    where id = (select id from auth.users where email = 'themysterioususerx@gmail.com');
    ```
-3. He can then open https://www.yslabs.xyz/admin/ and manage apps
+3. He can then open https://www.yslabs.xyz/store/admin/ and manage apps
    and reviews.
 
 ## Free-tier notes

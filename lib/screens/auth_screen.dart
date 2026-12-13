@@ -21,15 +21,20 @@
 // from the login screen ("Didn't receive the confirmation email?").
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data_service.dart';
 import '../models.dart';
+import '../supabase_config.dart';
 import '../widgets.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  /// Shown once at the top of the form, e.g. when an email link
+  /// (reset/confirmation) could not be used. Null = no message.
+  final String? initialError;
+  const AuthScreen({super.key, this.initialError});
   @override
   State<AuthScreen> createState() => _AuthScreenState();
 }
@@ -61,7 +66,8 @@ class _AuthScreenState extends State<AuthScreen> {
     super.initState();
     // A message set before a sign-out (e.g. a wrong-role rejection, or
     // the account-deletion note) survives the auth-state rebuild here.
-    _error = AuthNotice.take();
+    _error = AuthNotice.take() ?? widget.initialError;
+    _info = AuthNotice.takeInfo();
   }
 
   @override
@@ -101,6 +107,7 @@ class _AuthScreenState extends State<AuthScreen> {
       await Supabase.instance.client.auth.resend(
         type: OtpType.signup,
         email: email.trim(),
+        emailRedirectTo: kIsWeb ? SupabaseConfig.authRedirectUrl : null,
       );
       return null;
     } on AuthException catch (e) {
@@ -263,6 +270,7 @@ class _AuthScreenState extends State<AuthScreen> {
         final res = await auth.signUp(
           email: identifier,
           password: secret,
+          emailRedirectTo: kIsWeb ? SupabaseConfig.authRedirectUrl : null,
           data: {'display_name': name, 'role': 'manager'},
         );
         if (res.session == null) {
@@ -363,10 +371,13 @@ class _AuthScreenState extends State<AuthScreen> {
       _info = null;
     });
     try {
-      await Supabase.instance.client.auth.resetPasswordForEmail(email);
+      await Supabase.instance.client.auth.resetPasswordForEmail(
+        email,
+        redirectTo: kIsWeb ? SupabaseConfig.authRedirectUrl : null,
+      );
       if (mounted) {
         setState(() => _info =
-            'Password reset email sent. Click the link in the email, then set a new password from Change Password after signing in.');
+            'Password reset email sent. Open the link in the email in this same browser, then set your new password.');
       }
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = e.message);

@@ -93,6 +93,15 @@ class AuthNotice {
     pending = null;
     return m;
   }
+
+  /// Same idea as [pending], but shown as a green success note
+  /// (e.g. "Password updated" after a reset-link sign-out).
+  static String? pendingInfo;
+  static String? takeInfo() {
+    final m = pendingInfo;
+    pendingInfo = null;
+    return m;
+  }
 }
 
 /// Friendly SnackBar. Errors are red, success messages are green.

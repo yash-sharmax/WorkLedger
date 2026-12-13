@@ -1,10 +1,13 @@
 // Staff Manager — daily-wage attendance + salary app (Flutter + Supabase).
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data_service.dart';
 import 'supabase_config.dart';
 import 'widgets.dart';
 import 'screens/auth_screen.dart';
+import 'screens/reset_password_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/hajiri_screen.dart';
 import 'screens/pin_lock_screen.dart';
@@ -42,41 +45,83 @@ class HajiriPagarApp extends StatelessWidget {
   }
 }
 
-class AuthGate extends StatelessWidget {
+/// Decides what to show from the auth state:
+///   - password-recovery session (reset link from email) →
+///     SetNewPasswordScreen,
+///   - no session → AuthScreen (login / sign-up),
+///   - signed in → RoleGate.
+/// A stream error (typically a reset/confirmation link that expired,
+/// was already used, or was opened in a different browser than the
+/// one that requested it, so the PKCE code cannot be exchanged) must
+/// never dead-end the app: fall back to the login screen with a
+/// clear message and a way to request a fresh link.
+class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  StreamSubscription<AuthState>? _sub;
+  Session? _session;
+  bool _recovery = false;
+  bool _linkError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final auth = Supabase.instance.client.auth;
+    _session = auth.currentSession;
+    _sub = auth.onAuthStateChange.listen(
+      (state) {
+        if (!mounted) return;
+        setState(() {
+          _session = state.session;
+          if (state.event == AuthChangeEvent.passwordRecovery) {
+            _recovery = true;
+            _linkError = false;
+          } else if (state.event == AuthChangeEvent.signedOut) {
+            _recovery = false;
+          } else if (state.session != null &&
+              state.event != AuthChangeEvent.initialSession) {
+            // A normal sign-in ends any recovery/link-error state.
+            _linkError = false;
+          }
+        });
+      },
+      onError: (_) {
+        if (!mounted) return;
+        setState(() {
+          _session = Supabase.instance.client.auth.currentSession;
+          if (_session == null) _linkError = true;
+        });
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<AuthState>(
-      stream: Supabase.instance.client.auth.onAuthStateChange,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Scaffold(
-            body: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.cloud_off,
-                        size: 48, color: Colors.grey),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Could not connect. Please check your internet and reopen the app.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }
-        final session = snapshot.data?.session ??
-            Supabase.instance.client.auth.currentSession;
-        if (session == null) return const AuthScreen();
-        return const RoleGate();
-      },
-    );
+    if (_recovery && _session != null) {
+      return const SetNewPasswordScreen();
+    }
+    if (_session == null) {
+      return AuthScreen(
+        initialError: _linkError
+            ? 'That email link could not be used. It may have expired, '
+                'already been used, or been opened in a different '
+                'browser than the one that requested it. Log in below, '
+                'or tap "Forgot password?" to get a fresh reset email '
+                'and open its link in this same browser.'
+            : null,
+      );
+    }
+    return const RoleGate();
   }
 }
 

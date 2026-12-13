@@ -178,7 +178,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 24),
                 const Divider(),
                 const Text(
-                  'Staff Manager v3.1.0\n'
+                  'Staff Manager v3.1.1\n'
                   "Your data stays safe in your own account only (Supabase — every user's data is separate).",
                   style: TextStyle(color: Colors.grey),
                 ),
